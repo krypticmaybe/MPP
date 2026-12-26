@@ -10,6 +10,14 @@ local Controller = {
     CurrentSong = nil;
     FileLoaded = Signal.new();
     ModeType = "Blatant";
+    AutoPlayEnabled = false;
+    LoopEnabled = false;
+    RestartOnPlay = true;
+    LegitStartDelay = 1.5;
+    LegitHumanizedTiming = false;
+    LegitTimingVariation = 0.04;
+    IsStarting = false;
+    PlayToken = 0;
 }
 
 local Genv = (getgenv and getgenv()) or _G
@@ -18,6 +26,18 @@ Genv.RightHand = true
 Genv._hideSongPreview = Genv._hideSongPreview or false
 Genv._MidiModeType = Genv._MidiModeType == "Legit" and "Legit" or "Blatant"
 Controller.ModeType = Genv._MidiModeType
+Genv._MidiAutoPlay = Genv._MidiAutoPlay == true
+Genv._MidiLoopEnabled = Genv._MidiLoopEnabled == true
+Genv._MidiRestartOnPlay = Genv._MidiRestartOnPlay ~= false
+Genv._MidiLegitStartDelay = math.max(1.5, tonumber(Genv._MidiLegitStartDelay) or 1.5)
+Genv._MidiLegitHumanizedTiming = Genv._MidiLegitHumanizedTiming == true
+Genv._MidiLegitTimingVariation = math.clamp(tonumber(Genv._MidiLegitTimingVariation) or 0.04, 0, 0.1)
+Controller.AutoPlayEnabled = Genv._MidiAutoPlay
+Controller.LoopEnabled = Genv._MidiLoopEnabled
+Controller.RestartOnPlay = Genv._MidiRestartOnPlay
+Controller.LegitStartDelay = Genv._MidiLegitStartDelay
+Controller.LegitHumanizedTiming = Genv._MidiLegitHumanizedTiming
+Controller.LegitTimingVariation = Genv._MidiLegitTimingVariation
 
 local UserInputService = game:GetService("UserInputService")
 local RunService = game:GetService("RunService")
@@ -87,6 +107,9 @@ local function BindSlider(Track, Hitbox, OnChanged, PauseOnMove)
 end
 
 function Controller:Select(FilePath)
+    self.PlayToken += 1
+    self.IsStarting = false
+
     if self.CurrentSong then
         self.CurrentSong:Destroy()
     end
@@ -97,13 +120,19 @@ function Controller:Select(FilePath)
     Controls.LeftHand.ImageTransparency = 0
 
     self.CurrentSong = Song.New(FilePath)
-    self.FileLoaded:Fire(self.CurrentSong)
-    self:Update()
 
     if self.CurrentSong.IsAudio then
+        self.CurrentSong.Audio.Looped = self.LoopEnabled
         Preview:Clear()
     else
         Preview:Draw(self.CurrentSong)
+    end
+
+    self.FileLoaded:Fire(self.CurrentSong)
+    self:Update()
+
+    if self.AutoPlayEnabled then
+        self:PlayCurrentSong()
     end
 end
 
@@ -178,16 +207,7 @@ end
 
 function Controller:_StartPlaybackButton()
     Controls.Resume.Activated:Connect(function()
-        local CurrentSong = self.CurrentSong
-        if not CurrentSong then
-            return
-        end
-        if CurrentSong.IsPlaying then
-            CurrentSong:Pause()
-        else
-            CurrentSong:Play()
-        end
-        self:Update()
+        self:TogglePlayback()
     end)
 end
 
@@ -251,7 +271,151 @@ end
 function Controller:SetModeType(Value)
     self.ModeType = Value == "Legit" and "Legit" or "Blatant"
     Genv._MidiModeType = self.ModeType
+
+    if self.IsStarting then
+        self.PlayToken += 1
+        self.IsStarting = false
+    end
+
+    self:Update()
     return self.ModeType
+end
+
+function Controller:SetAutoPlayEnabled(Value)
+    self.AutoPlayEnabled = Value == true
+    Genv._MidiAutoPlay = self.AutoPlayEnabled
+    return self.AutoPlayEnabled
+end
+
+function Controller:SetLoopEnabled(Value)
+    self.LoopEnabled = Value == true
+    Genv._MidiLoopEnabled = self.LoopEnabled
+
+    if self.CurrentSong and self.CurrentSong.IsAudio then
+        self.CurrentSong.Audio.Looped = self.LoopEnabled
+    end
+
+    return self.LoopEnabled
+end
+
+function Controller:SetRestartOnPlay(Value)
+    self.RestartOnPlay = Value == true
+    Genv._MidiRestartOnPlay = self.RestartOnPlay
+    return self.RestartOnPlay
+end
+
+function Controller:SetLegitStartDelay(Value)
+    self.LegitStartDelay = math.clamp(tonumber(Value) or 1.5, 1.5, 5)
+    Genv._MidiLegitStartDelay = self.LegitStartDelay
+    return self.LegitStartDelay
+end
+
+function Controller:SetLegitHumanizedTiming(Value)
+    self.LegitHumanizedTiming = Value == true
+    Genv._MidiLegitHumanizedTiming = self.LegitHumanizedTiming
+    return self.LegitHumanizedTiming
+end
+
+function Controller:SetLegitTimingVariation(Value)
+    self.LegitTimingVariation = math.clamp(tonumber(Value) or 0, 0, 0.1)
+    Genv._MidiLegitTimingVariation = self.LegitTimingVariation
+    return self.LegitTimingVariation
+end
+
+function Controller:PlayBlatant()
+    local CurrentSong = self.CurrentSong
+    if not CurrentSong then
+        return false
+    end
+
+    self.PlayToken += 1
+    self.IsStarting = false
+
+    if self.RestartOnPlay and CurrentSong.TimeLength > 0 and CurrentSong.TimePosition >= CurrentSong.TimeLength then
+        CurrentSong:JumpTo(0)
+    end
+
+    CurrentSong:Play()
+    self:Update()
+    return true
+end
+
+function Controller:PlayLegit()
+    local CurrentSong = self.CurrentSong
+    if not CurrentSong then
+        return false
+    end
+
+    if CurrentSong.IsAudio then
+        return self:PlayBlatant()
+    end
+
+    if CurrentSong.IsPlaying or self.IsStarting then
+        return true
+    end
+
+    self.PlayToken += 1
+    local Token = self.PlayToken
+    self.IsStarting = true
+    self:Update()
+
+    task.delay(self.LegitStartDelay, function()
+        if self.PlayToken ~= Token or self.CurrentSong ~= CurrentSong or not self.IsStarting then
+            return
+        end
+
+        self.IsStarting = false
+
+        if self.RestartOnPlay and CurrentSong.TimeLength > 0 and CurrentSong.TimePosition >= CurrentSong.TimeLength then
+            CurrentSong:JumpTo(0)
+        end
+
+        CurrentSong:Play()
+        self:Update()
+    end)
+
+    return true
+end
+
+function Controller:PlayCurrentSong()
+    if self.ModeType == "Legit" then
+        return self:PlayLegit()
+    end
+
+    return self:PlayBlatant()
+end
+
+function Controller:TogglePlayback()
+    local CurrentSong = self.CurrentSong
+    if not CurrentSong then
+        return false
+    end
+
+    if self.IsStarting then
+        self.PlayToken += 1
+        self.IsStarting = false
+        self:Update()
+        return false
+    end
+
+    if CurrentSong.IsPlaying then
+        CurrentSong:Pause()
+        self:Update()
+        return false
+    end
+
+    return self:PlayCurrentSong()
+end
+
+function Controller:Stop()
+    self.PlayToken += 1
+    self.IsStarting = false
+
+    if self.CurrentSong then
+        self.CurrentSong:Stop()
+    end
+
+    self:Update()
 end
 
 return Controller
