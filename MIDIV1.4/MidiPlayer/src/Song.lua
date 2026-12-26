@@ -89,7 +89,7 @@ local function CreateAudioSong(FilePath)
     Audio.Name = "MIDIV14Audio"
     Audio.SoundId = AssetId
     Audio.Volume = 1
-    Audio.Looped = false
+    Audio.Looped = Genv._MidiLoopEnabled == true
     Audio.PlaybackSpeed = 1
     Audio.Parent = SoundService
 
@@ -208,11 +208,17 @@ function Song:Play()
     if self.IsPlaying then
         return
     end
+
+    self._playGeneration = (self._playGeneration or 0) + 1
     self._updateConnection = RunService.RenderStepped:Connect(function(DeltaTime)
         self:Update(self.TimePosition, self._lastTimePosition)
         self:Step(DeltaTime)
         if self.TimePosition >= self.TimeLength then
-            self:Pause()
+            if Genv._MidiLoopEnabled then
+                self:JumpTo(0)
+            else
+                self:Pause()
+            end
         end
     end)
     self:Update(0, 0)
@@ -220,6 +226,8 @@ function Song:Play()
 end
 
 function Song:Stop()
+    self._playGeneration = (self._playGeneration or 0) + 1
+
     if self._updateConnection then
         self._updateConnection:Disconnect()
         self._updateConnection = nil
@@ -230,11 +238,35 @@ function Song:Stop()
 end
 
 function Song:Pause()
+    self._playGeneration = (self._playGeneration or 0) + 1
+
     if self._updateConnection then
         self._updateConnection:Disconnect()
         self._updateConnection = nil
     end
     self.IsPlaying = false
+end
+
+local function DispatchNote(Self, Pitch, Duration)
+    local Delay = 0
+
+    if Genv._MidiModeType == "Legit" and Genv._MidiLegitHumanizedTiming == true then
+        local MaxDelay = math.clamp(tonumber(Genv._MidiLegitTimingVariation) or 0, 0, 0.1)
+        if MaxDelay > 0 then
+            Delay = math.random() * MaxDelay
+        end
+    end
+
+    if Delay > 0 then
+        local Generation = Self._playGeneration
+        task.delay(Delay, function()
+            if Self.IsPlaying and Self._playGeneration == Generation then
+                Input.Hold(Pitch, Duration)
+            end
+        end)
+    else
+        Input.Hold(Pitch, Duration)
+    end
 end
 
 function Song:_Parse(Event)
@@ -254,11 +286,11 @@ function Song:_Parse(Event)
                 end
                 if not MissThree then
                     local Pitch = not MissTwo and Event[5] or Event[5] - 1
-                    Input.Hold(Pitch, Event[3] / self.Timebase)
+                    DispatchNote(self, Pitch, Event[3] / self.Timebase)
                 end
             end)
         else
-            Input.Hold(Event[5], Event[3] / self.Timebase)
+            DispatchNote(self, Event[5], Event[3] / self.Timebase)
         end
     end
 end
