@@ -69,8 +69,14 @@ end
 local function GetTimeLength(Score)
     local Length = 0
     for Index, Track in ipairs(Score) do
-        if Index > 1 and Track[#Track] then
-            Length = math.max(Length, Track[#Track][2] or 0)
+        if Index > 1 then
+            for _, Event in ipairs(Track) do
+                local EventTime = math.max(0, tonumber(Event[2]) or 0)
+                if Event[1] == "note" then
+                    EventTime = EventTime + math.max(0, tonumber(Event[3]) or 0)
+                end
+                Length = math.max(Length, EventTime)
+            end
         end
     end
     return Length
