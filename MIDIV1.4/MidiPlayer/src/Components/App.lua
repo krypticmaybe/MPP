@@ -82,7 +82,10 @@ end
 
 local function CreateOptionButton(Parent, Text, Position, Size, Callback)
     local Button = Instance.new("TextButton")
+    Button.Active = true
     Button.AutoButtonColor = true
+    Button.Selectable = true
+    Button.ZIndex = 8
     Button.BackgroundColor3 = Color3.fromRGB(48, 48, 48)
     Button.BorderSizePixel = 0
     Button.Font = Enum.Font.GothamSemibold
