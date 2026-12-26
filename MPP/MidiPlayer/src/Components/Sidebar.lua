@@ -201,12 +201,30 @@ function Sidebar:CreateElement(FilePath)
 end
 function Sidebar:Filter(Query)
     Query = tostring(Query or ""):lower()
+    local VisibleCount = 0
+
     for FilePath, Element in pairs(Elements) do
         local FileName = GetFileName(FilePath):lower()
-        local Matches = Query == "" or FileName:find(Query, 1, true) ~= nil
+        local DisplayName = GetDisplayName(FilePath):lower()
+        local Matches = Query == ""
+            or FileName:find(Query, 1, true) ~= nil
+            or DisplayName:find(Query, 1, true) ~= nil
+
         Element.Visible = Matches
         Element.Size = UDim2.new(1, 0, 0, Matches and 32 or 0)
+
+        local FavoriteButton = FavoriteButtons[FilePath]
+        if FavoriteButton then
+            FavoriteButton.Visible = Matches
+            FavoriteButton.Active = Matches
+        end
+
+        if Matches then
+            VisibleCount = VisibleCount + 1
+        end
     end
+
+    SidebarFrame.Songs.CanvasSize = UDim2.fromOffset(0, VisibleCount * 32)
 end
 
 function Sidebar:Update()
@@ -247,7 +265,6 @@ function Sidebar:Update()
         end
     end
 
-    SidebarFrame.Songs.CanvasSize = UDim2.fromOffset(0, #Files * 32)
     self:Filter(SidebarFrame.Search.Text)
 end
 function Sidebar:GetMidiFiles()
