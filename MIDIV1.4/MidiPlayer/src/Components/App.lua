@@ -12,6 +12,7 @@ local Components = MidiPlayer:WaitForChild("Components")
 local Controller = require(Components:WaitForChild("Controller"))
 local Sidebar = require(Components:WaitForChild("Sidebar"))
 local Preview = require(Components:WaitForChild("Preview"))
+local SheetStudio = require(Components:WaitForChild("SheetStudio"))
 local Gui = MidiPlayer:WaitForChild("Assets"):WaitForChild("ScreenGui")
 
 assert(Gui:IsA("ScreenGui"), "Expected a ScreenGui in MidiPlayer/Assets.")
@@ -124,6 +125,7 @@ function App:Init()
     Preview:Init(Frame)
     Controller:Init(Frame)
     Sidebar:Init(Frame)
+    SheetStudio:Init(Frame, Gui)
 end
 
 return App
