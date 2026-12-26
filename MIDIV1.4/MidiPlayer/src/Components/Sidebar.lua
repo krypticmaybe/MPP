@@ -5,6 +5,7 @@ local FastTween = require(MidiPlayer.FastTween)
 
 local Sidebar = {}
 local Elements = {}
+local FavoriteButtons = {}
 local TweenSettings = { 0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out }
 local MidiDirectory = "MIDIV1.4/midi"
 local FavoritesPath = "MIDIV1.4/favorites.json"
@@ -130,7 +131,7 @@ function Sidebar:CreateElement(FilePath)
     FavoriteButton.Active = true
     FavoriteButton.Selectable = false
     FavoriteButton.Parent = Element
-    Element.Favorite = FavoriteButton
+    FavoriteButtons[FilePath] = FavoriteButton
 
     Elements[FilePath] = Element
     local CurrentSong = Controller.CurrentSong
@@ -221,6 +222,7 @@ function Sidebar:Update()
     for FilePath, Element in pairs(Elements) do
         if not Existing[FilePath] or not Element.Parent then
             Elements[FilePath] = nil
+            FavoriteButtons[FilePath] = nil
             Element:Destroy()
         end
     end
@@ -232,8 +234,9 @@ function Sidebar:Update()
         local Element = Elements[FilePath]
         if Element then
             Element.LayoutOrder = Index
-            if Element.Favorite then
-                Element.Favorite.Text = Favorites[FilePath] and "♥" or "♡"
+            local FavoriteButton = FavoriteButtons[FilePath]
+            if FavoriteButton then
+                FavoriteButton.Text = Favorites[FilePath] and "♥" or "♡"
             end
         end
     end
