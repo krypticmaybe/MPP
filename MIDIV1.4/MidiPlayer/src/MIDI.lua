@@ -1198,8 +1198,6 @@ function M.opus2score(opus)
 				score_track[#score_track+1] = new_e
 				--warn("adding unterminated note: {'"..new_e[1].."', "..new_e[2]
 				-- ..', '..new_e[3]..', '..new_e[4]..', '..new_e[5]..'}')
-				warn("opus2score: note_on with no note_off cha="..new_e[4]
-				 ..' pitch='..new_e[5]..'; adding note_off at end')
 			end
 		end
 		score[#score+1] = score_track
