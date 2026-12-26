@@ -146,6 +146,16 @@ function Sidebar:Init(Frame)
     SongTemplate = SidebarFrame.Songs.Song
     SongTemplate.Parent = nil
 
+    SidebarFrame.Search.Parent = SidebarFrame
+    SidebarFrame.Search.Position = UDim2.new(0, 7, 0, 7)
+    SidebarFrame.Search.Size = UDim2.new(1, -14, 0, 32)
+    SidebarFrame.Search.AnchorPoint = Vector2.new(0, 0)
+    SidebarFrame.Search.ZIndex = 5
+    SidebarFrame.Songs.Position = UDim2.new(0, 7, 0, 46)
+    SidebarFrame.Songs.Size = UDim2.new(1, -14, 1, -53)
+    SidebarFrame.Songs.AnchorPoint = Vector2.new(0, 0)
+    SidebarFrame.Songs.ZIndex = 1
+
     SidebarFrame.Search:GetPropertyChangedSignal("Text"):Connect(function()
         self:Filter(SidebarFrame.Search.Text)
     end)
