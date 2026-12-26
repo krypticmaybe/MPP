@@ -29,7 +29,7 @@ Controller.ModeType = Genv._MidiModeType
 Genv._MidiAutoPlay = Genv._MidiAutoPlay == true
 Genv._MidiLoopEnabled = Genv._MidiLoopEnabled == true
 Genv._MidiRestartOnPlay = Genv._MidiRestartOnPlay ~= false
-Genv._MidiLegitStartDelay = math.max(1.5, tonumber(Genv._MidiLegitStartDelay) or 1.5)
+Genv._MidiLegitStartDelay = math.clamp(tonumber(Genv._MidiLegitStartDelay) or 1.5, 1.5, 5)
 Genv._MidiLegitHumanizedTiming = Genv._MidiLegitHumanizedTiming == true
 Genv._MidiLegitTimingVariation = math.clamp(tonumber(Genv._MidiLegitTimingVariation) or 0.04, 0, 0.1)
 Controller.AutoPlayEnabled = Genv._MidiAutoPlay
