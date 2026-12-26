@@ -7,8 +7,47 @@ local Sidebar = {}
 local Elements = {}
 local TweenSettings = { 0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out }
 local MidiDirectory = "MIDIV1.4/midi"
+local FavoritesPath = "MIDIV1.4/favorites.json"
+local HttpService = game:GetService("HttpService")
+local Favorites = {}
 local SidebarFrame
 local SongTemplate
+
+local function LoadFavorites()
+    Favorites = {}
+    if type(isfile) ~= "function" or type(readfile) ~= "function" then
+        return
+    end
+    local Success, Raw = pcall(readfile, FavoritesPath)
+    if not Success or type(Raw) ~= "string" then
+        return
+    end
+    local DecodeSuccess, Data = pcall(function()
+        return HttpService:JSONDecode(Raw)
+    end)
+    if not DecodeSuccess or type(Data) ~= "table" then
+        return
+    end
+    for FilePath, IsFavorite in pairs(Data) do
+        if type(FilePath) == "string" and IsFavorite == true then
+            Favorites[FilePath] = true
+        end
+    end
+end
+
+local function SaveFavorites()
+    if type(writefile) ~= "function" then
+        return false
+    end
+    local Success, Encoded = pcall(function()
+        return HttpService:JSONEncode(Favorites)
+    end)
+    if not Success then
+        return false
+    end
+    local WriteSuccess = pcall(writefile, FavoritesPath, Encoded)
+    return WriteSuccess
+end
 
 local function GetFileName(FilePath)
     return FilePath:match("([^/\\]+)$") or FilePath
@@ -68,6 +107,31 @@ function Sidebar:CreateElement(FilePath)
         end
     end
 
+    local Title = Element:FindFirstChild("Title", true)
+    if Title and Title:IsA("TextLabel") then
+        Title.Size = UDim2.new(Title.Size.X.Scale, Title.Size.X.Offset - 30, Title.Size.Y.Scale, Title.Size.Y.Offset)
+        Title.TextTruncate = Enum.TextTruncate.AtEnd
+    end
+
+    local FavoriteButton = Instance.new("TextButton")
+    FavoriteButton.Name = "Favorite"
+    FavoriteButton.AnchorPoint = Vector2.new(1, 0)
+    FavoriteButton.Position = UDim2.new(1, -2, 0, 0)
+    FavoriteButton.Size = UDim2.new(0, 28, 1, 0)
+    FavoriteButton.BackgroundTransparency = 1
+    FavoriteButton.BorderSizePixel = 0
+    FavoriteButton.AutoButtonColor = false
+    FavoriteButton.Font = Enum.Font.Gotham
+    FavoriteButton.Text = Favorites[FilePath] and "♥" or "♡"
+    FavoriteButton.TextColor3 = Color3.new(1, 1, 1)
+    FavoriteButton.TextSize = 22
+    FavoriteButton.TextStrokeTransparency = 1
+    FavoriteButton.ZIndex = math.max(Element.ZIndex, Title and Title.ZIndex or Element.ZIndex) + 2
+    FavoriteButton.Active = true
+    FavoriteButton.Selectable = false
+    FavoriteButton.Parent = Element
+    Element.Favorite = FavoriteButton
+
     Elements[FilePath] = Element
     local CurrentSong = Controller.CurrentSong
     local Selected = CurrentSong and CurrentSong.Path == FilePath
@@ -79,6 +143,17 @@ function Sidebar:CreateElement(FilePath)
             return
         end
 
+        local PressPosition = Input.Position
+        local HeartPosition = FavoriteButton.AbsolutePosition
+        local HeartSize = FavoriteButton.AbsoluteSize
+        local OnFavorite = PressPosition.X >= HeartPosition.X
+            and PressPosition.X <= HeartPosition.X + HeartSize.X
+            and PressPosition.Y >= HeartPosition.Y
+            and PressPosition.Y <= HeartPosition.Y + HeartSize.Y
+        if OnFavorite then
+            return
+        end
+
         FastTween(Element, TweenSettings, { BackgroundTransparency = 0.5 })
         local Success, ErrorMessage = pcall(function()
             Controller:Select(FilePath)
@@ -87,6 +162,17 @@ function Sidebar:CreateElement(FilePath)
             warn("MIDIV1.4 could not load " .. GetFileName(FilePath) .. ": " .. tostring(ErrorMessage))
             FastTween(Element, TweenSettings, { BackgroundTransparency = 1 })
         end
+    end)
+
+    FavoriteButton.Activated:Connect(function()
+        if Favorites[FilePath] then
+            Favorites[FilePath] = nil
+        else
+            Favorites[FilePath] = true
+        end
+        FavoriteButton.Text = Favorites[FilePath] and "♥" or "♡"
+        SaveFavorites()
+        self:Update()
     end)
 
     Element.InputEnded:Connect(function(Input)
@@ -106,7 +192,6 @@ function Sidebar:CreateElement(FilePath)
 
     Element.Parent = SidebarFrame.Songs
 end
-
 function Sidebar:Filter(Query)
     Query = tostring(Query or ""):lower()
     for FilePath, Element in pairs(Elements) do
@@ -119,6 +204,15 @@ end
 
 function Sidebar:Update()
     local Files = GetFiles()
+    table.sort(Files, function(Left, Right)
+        local LeftFavorite = Favorites[Left] == true
+        local RightFavorite = Favorites[Right] == true
+        if LeftFavorite ~= RightFavorite then
+            return LeftFavorite
+        end
+        return GetFileName(Left):lower() < GetFileName(Right):lower()
+    end)
+
     local Existing = {}
     for _, FilePath in ipairs(Files) do
         Existing[FilePath] = true
@@ -131,16 +225,22 @@ function Sidebar:Update()
         end
     end
 
-    for _, FilePath in ipairs(Files) do
+    for Index, FilePath in ipairs(Files) do
         if not Elements[FilePath] then
             self:CreateElement(FilePath)
+        end
+        local Element = Elements[FilePath]
+        if Element then
+            Element.LayoutOrder = Index
+            if Element.Favorite then
+                Element.Favorite.Text = Favorites[FilePath] and "♥" or "♡"
+            end
         end
     end
 
     SidebarFrame.Songs.CanvasSize = UDim2.fromOffset(0, #Files * 32)
     self:Filter(SidebarFrame.Search.Text)
 end
-
 function Sidebar:GetMidiFiles()
     local MidiFiles = {}
     for _, FilePath in ipairs(GetFiles()) do
@@ -153,6 +253,7 @@ function Sidebar:GetMidiFiles()
 end
 
 function Sidebar:Init(Frame)
+    LoadFavorites()
     SidebarFrame = Frame.Sidebar
     SongTemplate = SidebarFrame.Songs.Song
     SongTemplate.Parent = nil
