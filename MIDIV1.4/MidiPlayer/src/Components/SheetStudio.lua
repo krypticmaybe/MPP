@@ -1,5 +1,6 @@
 local MidiPlayer = script:FindFirstAncestor("MidiPlayer")
 local Song = require(MidiPlayer.Song)
+local Sidebar = require(MidiPlayer.Components.Sidebar)
 
 local SheetStudio = {}
 local Players = game:GetService("Players")
@@ -16,7 +17,8 @@ local TypingSoundId = "rbxassetid://115037290162561"
 local SpriteFrameSize = 128
 local White = Color3.fromRGB(245, 245, 245)
 local MainColor = Color3.fromRGB(38, 38, 38)
-local PanelColor = Color3.fromRGB(31, 31, 31)
+local PanelColor = Color3.fromRGB(38, 38, 38)
+local ControlColor = Color3.fromRGB(48, 48, 48)
 local BorderColor = Color3.fromRGB(82, 82, 82)
 local MutedColor = Color3.fromRGB(166, 166, 166)
 
@@ -104,7 +106,7 @@ local function MakeButton(Parent, Name, Text, Position, Size)
         Position = Position,
         Size = Size,
         AutoButtonColor = true,
-        BackgroundColor3 = Color3.fromRGB(56, 56, 56),
+        BackgroundColor3 = ControlColor,
         BorderColor3 = BorderColor,
         BorderSizePixel = 1,
         Font = Enum.Font.GothamMedium,
@@ -119,7 +121,7 @@ local function MakeScrollFrame(Parent, Name, Position, Size)
         Name = Name,
         Position = Position,
         Size = Size,
-        BackgroundColor3 = Color3.fromRGB(25, 25, 25),
+        BackgroundColor3 = PanelColor,
         BackgroundTransparency = 0,
         BorderColor3 = BorderColor,
         BorderSizePixel = 1,
@@ -159,19 +161,75 @@ local function EnsureSheetFolder()
 end
 
 local function GetMidiFiles()
-    if type(listfiles) ~= "function" then
-        return {}
-    end
-    local Success, Files = pcall(listfiles, MidiDirectory)
-    if not Success or type(Files) ~= "table" then
-        return {}
-    end
     local Result = {}
-    for _, Path in ipairs(Files) do
-        if type(Path) == "string" and IsMidiFile(Path) then
+    local Seen = {}
+    local function AddPath(Path)
+        if type(Path) ~= "string" or not IsMidiFile(Path) then
+            return
+        end
+        local Key = Path:gsub("\\", "/"):lower()
+        if not Seen[Key] then
+            Seen[Key] = true
             Result[#Result + 1] = Path
         end
     end
+
+    local Success, Files = pcall(function()
+        return Sidebar:GetMidiFiles()
+    end)
+    if Success and type(Files) == "table" then
+        for _, Path in ipairs(Files) do
+            AddPath(Path)
+        end
+    end
+
+    local Environment = _G
+    if type(getgenv) == "function" then
+        local EnvironmentSuccess, Found = pcall(getgenv)
+        if EnvironmentSuccess and type(Found) == "table" then
+            Environment = Found
+        end
+    end
+    local ListFilesFunction = Environment.listfiles or listfiles
+    local IsFolderFunction = Environment.isfolder or isfolder
+    if type(ListFilesFunction) == "function" then
+        local Directories = {
+            MidiDirectory,
+            MidiDirectory:gsub("/", "\\"),
+            "midi"
+        }
+        local VisitedFolders = {}
+        local function ScanFolder(FolderPath, Depth)
+            if Depth > 3 then
+                return
+            end
+            local FolderKey = tostring(FolderPath):gsub("\\", "/"):lower()
+            if VisitedFolders[FolderKey] then
+                return
+            end
+            VisitedFolders[FolderKey] = true
+            local ListSuccess, Entries = pcall(ListFilesFunction, FolderPath)
+            if not ListSuccess or type(Entries) ~= "table" then
+                return
+            end
+            for _, EntryPath in ipairs(Entries) do
+                if type(EntryPath) == "string" then
+                    if IsMidiFile(EntryPath) then
+                        AddPath(EntryPath)
+                    elseif type(IsFolderFunction) == "function" then
+                        local FolderSuccess, IsFolder = pcall(IsFolderFunction, EntryPath)
+                        if FolderSuccess and IsFolder then
+                            ScanFolder(EntryPath, Depth + 1)
+                        end
+                    end
+                end
+            end
+        end
+        for _, Directory in ipairs(Directories) do
+            ScanFolder(Directory, 0)
+        end
+    end
+
     table.sort(Result, function(Left, Right)
         return FileName(Left):lower() < FileName(Right):lower()
     end)
@@ -505,6 +563,24 @@ local function ConvertMidi(FilePath)
 end
 
 function SheetStudio:Init(Frame, Gui)
+    local ThemeFrame = Frame:FindFirstChild("Main")
+    if not ThemeFrame or not ThemeFrame:IsA("GuiObject") or ThemeFrame.BackgroundTransparency >= 1 then
+        ThemeFrame = Frame
+    end
+    MainColor = ThemeFrame.BackgroundColor3
+    PanelColor = ThemeFrame.BackgroundColor3
+    BorderColor = ThemeFrame.BorderColor3
+    ControlColor = MainColor
+    local Handle = Frame:FindFirstChild("Handle")
+    if Handle and Handle:IsA("GuiObject") and Handle.BackgroundTransparency < 1 then
+        ControlColor = Handle.BackgroundColor3
+    end
+    for _, Descendant in ipairs(Frame:GetDescendants()) do
+        if (Descendant:IsA("TextLabel") or Descendant:IsA("TextButton")) and Descendant.Text ~= "" then
+            White = Descendant.TextColor3
+            break
+        end
+    end
     self.Frame = Frame
     self.Gui = Gui
     self.Overlay = nil
@@ -543,10 +619,12 @@ function SheetStudio:_CreateTopBar()
         Visible = true
     }, self.Gui)
 
-    local TurnButton = MakeButton(TopBar, "TurnMidiIntoSheet", "Turn Midi into Sheet", UDim2.fromOffset(0, 0), UDim2.new(0.5, -2, 1, 0))
-    local HistoryButton = MakeButton(TopBar, "SheetHistory", "Sheet History", UDim2.new(0.5, 2, 0, 0), UDim2.new(0.5, -2, 1, 0))
-    TurnButton.BackgroundColor3 = Color3.fromRGB(48, 48, 48)
-    HistoryButton.BackgroundColor3 = Color3.fromRGB(48, 48, 48)
+    local TurnButton = MakeButton(TopBar, "TurnMidiIntoSheet", "Turn Midi into Sheet", UDim2.fromScale(0, 0), UDim2.fromScale(0.5, 1))
+    local HistoryButton = MakeButton(TopBar, "SheetHistory", "Sheet History", UDim2.fromScale(0.5, 0), UDim2.fromScale(0.5, 1))
+    TurnButton.BackgroundColor3 = ControlColor
+    HistoryButton.BackgroundColor3 = ControlColor
+    TurnButton.TextSize = 10
+    HistoryButton.TextSize = 10
     TurnButton.ZIndex = 151
     HistoryButton.ZIndex = 151
 
@@ -564,9 +642,8 @@ function SheetStudio:_CreateTopBar()
         end
         local AbsolutePosition = Frame.AbsolutePosition
         local AbsoluteSize = Frame.AbsoluteSize
-        local Width = math.clamp(AbsoluteSize.X, 280, 460)
-        TopBar.Position = UDim2.fromOffset(AbsolutePosition.X, math.max(2, AbsolutePosition.Y - 31))
-        TopBar.Size = UDim2.fromOffset(Width, 28)
+        TopBar.Position = UDim2.fromOffset(AbsolutePosition.X, math.max(2, AbsolutePosition.Y - 20))
+        TopBar.Size = UDim2.fromOffset(AbsoluteSize.X, 20)
         TopBar.Visible = Frame.Visible
     end
 
@@ -616,7 +693,7 @@ function SheetStudio:_CreateOverlay()
     local Header = Make("Frame", {
         Name = "Header",
         Size = UDim2.new(1, 0, 0, 38),
-        BackgroundColor3 = Color3.fromRGB(44, 44, 44),
+        BackgroundColor3 = ControlColor,
         BorderSizePixel = 0,
         ZIndex = 202
     }, Panel)
@@ -753,7 +830,7 @@ function SheetStudio:_BuildMidiList()
         Name = "MidiSearch",
         Position = UDim2.fromOffset(14, 36),
         Size = UDim2.new(1, -28, 0, 32),
-        BackgroundColor3 = Color3.fromRGB(24, 24, 24),
+        BackgroundColor3 = PanelColor,
         BorderColor3 = BorderColor,
         BorderSizePixel = 1,
         ClearTextOnFocus = false,
@@ -810,8 +887,8 @@ function SheetStudio:_BuildMidiList()
         local Button = Make("TextButton", {
             Name = "Midi_" .. Index,
             Size = UDim2.new(1, -8, 0, 35),
-            BackgroundColor3 = Color3.fromRGB(43, 43, 43),
-            BorderColor3 = Color3.fromRGB(65, 65, 65),
+            BackgroundColor3 = ControlColor,
+            BorderColor3 = BorderColor,
             BorderSizePixel = 1,
             AutoButtonColor = true,
             Font = Enum.Font.Gotham,
@@ -1184,8 +1261,8 @@ function SheetStudio:_RenderSheet(Scroll, Layout, Record)
         local MeasureFrame = Make("Frame", {
             Name = "Measure_" .. MeasureIndex,
             Size = UDim2.new(1, -8, 0, 132),
-            BackgroundColor3 = Color3.fromRGB(30, 30, 30),
-            BorderColor3 = Color3.fromRGB(65, 65, 65),
+            BackgroundColor3 = PanelColor,
+            BorderColor3 = BorderColor,
             BorderSizePixel = 1,
             LayoutOrder = MeasureIndex
         }, Scroll)
