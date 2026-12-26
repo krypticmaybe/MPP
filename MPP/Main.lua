@@ -1,7 +1,7 @@
 -- mvp
 
-local Version = "1.4.16"
-local Root = "MIDIV1.4"
+local Version = "1.4.17"
+local Root = "MPP"
 local PackageRoot = Root .. "/MidiPlayer"
 local MarkerPath = Root .. "/.version"
 local Environment = _G
@@ -50,7 +50,7 @@ local function Fetch(Url)
                 Url = Url,
                 Method = "GET",
                 Headers = {
-                    ["User-Agent"] = "MIDIV1.4",
+                    ["User-Agent"] = "MPP",
                     ["Cache-Control"] = "no-cache"
                 }
             })
@@ -82,7 +82,7 @@ local function Fetch(Url)
         task.wait(0.25 * Attempt)
     end
 
-    error("MIDIV1.4 could not download: " .. Url .. ". Check your executor HTTP request support.")
+    error("MPP could not download: " .. Url .. ". Check your executor HTTP request support.")
 end
 
 local function EnsureFolder(Path)
@@ -96,7 +96,7 @@ local function EnsureFolder(Path)
         end
 
         if not isfolder(Current) then
-            error("MIDIV1.4 could not create folder: " .. Current)
+            error("MPP could not create folder: " .. Current)
         end
     end
 end
@@ -117,31 +117,31 @@ local function EnsureFile(Path, ForceUpdate)
     writefile(Path, Content)
 
     if not isfile(Path) then
-        error("MIDIV1.4 could not save downloaded file: " .. Path)
+        error("MPP could not save downloaded file: " .. Path)
     end
 end
 
 local Files = {
-    "MIDIV1.4/MidiPlayer/src/Assets/ScreenGui.rbxm.base64",
-    "MIDIV1.4/MidiPlayer/src/Components/App.lua",
-    "MIDIV1.4/MidiPlayer/src/Components/Controller.lua",
-    "MIDIV1.4/MidiPlayer/src/Components/Preview.lua",
-    "MIDIV1.4/MidiPlayer/src/Components/Sidebar.lua",
-    "MIDIV1.4/MidiPlayer/src/Components/SheetStudio.lua",
-    "MIDIV1.4/MidiPlayer/src/FastDraggable.lua",
-    "MIDIV1.4/MidiPlayer/src/FastTween.lua",
-    "MIDIV1.4/MidiPlayer/src/Input.lua",
-    "MIDIV1.4/MidiPlayer/src/MIDI.lua",
-    "MIDIV1.4/MidiPlayer/src/Song.lua",
-    "MIDIV1.4/MidiPlayer/src/TaskScheduler.lua",
-    "MIDIV1.4/MidiPlayer/src/Util/Date.lua",
-    "MIDIV1.4/MidiPlayer/src/Util/Maid.lua",
-    "MIDIV1.4/MidiPlayer/src/Util/Promise.lua",
-    "MIDIV1.4/MidiPlayer/src/Util/Signal.lua",
-    "MIDIV1.4/MidiPlayer/src/Util/TableUtil.lua",
-    "MIDIV1.4/MidiPlayer/src/Util/Thread.lua",
-    "MIDIV1.4/MidiPlayer/src/init.client.lua",
-    "MIDIV1.4/MidiPlayer/src/init.meta.json"
+    "MPP/MidiPlayer/src/Assets/ScreenGui.rbxm.base64",
+    "MPP/MidiPlayer/src/Components/App.lua",
+    "MPP/MidiPlayer/src/Components/Controller.lua",
+    "MPP/MidiPlayer/src/Components/Preview.lua",
+    "MPP/MidiPlayer/src/Components/Sidebar.lua",
+    "MPP/MidiPlayer/src/Components/SheetStudio.lua",
+    "MPP/MidiPlayer/src/FastDraggable.lua",
+    "MPP/MidiPlayer/src/FastTween.lua",
+    "MPP/MidiPlayer/src/Input.lua",
+    "MPP/MidiPlayer/src/MIDI.lua",
+    "MPP/MidiPlayer/src/Song.lua",
+    "MPP/MidiPlayer/src/TaskScheduler.lua",
+    "MPP/MidiPlayer/src/Util/Date.lua",
+    "MPP/MidiPlayer/src/Util/Maid.lua",
+    "MPP/MidiPlayer/src/Util/Promise.lua",
+    "MPP/MidiPlayer/src/Util/Signal.lua",
+    "MPP/MidiPlayer/src/Util/TableUtil.lua",
+    "MPP/MidiPlayer/src/Util/Thread.lua",
+    "MPP/MidiPlayer/src/init.client.lua",
+    "MPP/MidiPlayer/src/init.meta.json"
 }
 
 EnsureFolder(Root)
@@ -150,7 +150,41 @@ EnsureFolder(PackageRoot .. "/src")
 EnsureFolder(PackageRoot .. "/src/Assets")
 EnsureFolder(PackageRoot .. "/src/Components")
 EnsureFolder(PackageRoot .. "/src/Util")
-EnsureFolder(Root .. "/midi")
+EnsureFolder(Root .. "/Midi")
+
+
+local function MigrateLegacyMidi()
+    local LegacyMidiDirectory = "MIDIV1.4/midi"
+    if type(listfiles) ~= "function" or type(readfile) ~= "function" then
+        return
+    end
+    local Success, Files = pcall(listfiles, LegacyMidiDirectory)
+    if not Success or type(Files) ~= "table" then
+        return
+    end
+    for _, FilePath in ipairs(Files) do
+        if type(FilePath) == "string" then
+            local FileName = FilePath:match("([^/\\]+)$")
+            local LowerName = FileName and FileName:lower()
+            local Supported = LowerName and (
+                LowerName:match("%.mid$") or
+                LowerName:match("%.midi$") or
+                LowerName:match("%.mp3$")
+            )
+            if Supported then
+                local TargetPath = Root .. "/Midi/" .. FileName
+                if not isfile(TargetPath) then
+                    local ReadSuccess, Content = pcall(readfile, FilePath)
+                    if ReadSuccess and type(Content) == "string" then
+                        pcall(writefile, TargetPath, Content)
+                    end
+                end
+            end
+        end
+    end
+end
+
+MigrateLegacyMidi()
 
 local ForceUpdate = not isfile(MarkerPath) or readfile(MarkerPath) ~= Version
 
@@ -192,12 +226,12 @@ local function DecodeBase64(EncodedData)
     return table.concat(Output)
 end
 
-local AssetPath = "MIDIV1.4/MidiPlayer/src/Assets/ScreenGui.rbxm"
+local AssetPath = "MPP/MidiPlayer/src/Assets/ScreenGui.rbxm"
 local EncodedAssetPath = AssetPath .. ".base64"
 if not isfile(AssetPath) then
     writefile(AssetPath, DecodeBase64(readfile(EncodedAssetPath)))
 end
 
-local Package = Rostruct.open("MIDIV1.4/MidiPlayer/")
+local Package = Rostruct.open("MPP/MidiPlayer/")
 Package:build("src/", { Name = "MidiPlayer" })
 Package:start()

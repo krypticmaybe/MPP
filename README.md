@@ -1,6 +1,3 @@
-# MIDI V1.4
+# Richie0866 Midi's Fork
 
-The complete project is in the [MIDIV1.4 folder](MIDIV1.4/).
-## This Project is made by The Fedora Team, projected by Harmonica
-
-See [installation and supported formats](README.md#install).
+The complete player source is in the [MPP folder](MPP/). Before modifying this project, read the repository [LICENSE](LICENSE).

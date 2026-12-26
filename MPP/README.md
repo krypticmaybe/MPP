@@ -1,4 +1,4 @@
-# MIDIV1.4 / Zynorpion Midi Player
+# Richie0866 Midi's Fork
 
 A Roblox MIDI piano player with new features/fixes and supports.
 ## NOTICE: WE ARE NOT RESPONSIBLE FOR ANY TERMINATION OF ANY GAME.
@@ -15,9 +15,9 @@ A Roblox MIDI piano player with new features/fixes and supports.
 
 ## Install
 
-1. Download the entire `MIDIV1.4` folder to your thing workspace/files directory.
-2. Place files in `MIDIV1.4/midi/`.
-3. Run `MIDIV1.4/Main.lua`.
+1. Download the entire `MPP` folder to your thing workspace/files directory.
+2. Place files in `MPP/Midi/`.
+3. Run `MPP/Main.lua`.
 
 The loader converts the bundled `ScreenGui.rbxm.base64` asset to `ScreenGui.rbxm` before initializing the player.
 
