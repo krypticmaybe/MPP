@@ -1174,6 +1174,7 @@ function M.opus2score(opus)
 					local new_e = table.remove(pending_notes, 1)
 					new_e[3] = ticks_so_far - new_e[2]
 					score_track[#score_track+1] = new_e
+				end
 			elseif opus_event[1] == 'note_on' then
 				local cha = opus_event[3]  -- 4.0
 				local pitch = opus_event[4]
