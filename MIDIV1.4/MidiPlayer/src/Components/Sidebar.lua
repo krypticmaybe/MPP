@@ -123,7 +123,7 @@ function Sidebar:CreateElement(FilePath)
     FavoriteButton.BorderSizePixel = 0
     FavoriteButton.AutoButtonColor = false
     FavoriteButton.Font = Enum.Font.Gotham
-    FavoriteButton.Text = Favorites[FilePath] and "♥" or "♡"
+    FavoriteButton.Text = Favorites[FilePath] and "❤︎⁠" or "♡"
     FavoriteButton.TextColor3 = Color3.new(1, 1, 1)
     FavoriteButton.TextSize = 22
     FavoriteButton.TextStrokeTransparency = 1
