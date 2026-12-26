@@ -88,8 +88,8 @@ local function CreateAudioSong(FilePath)
 
     Audio.Name = "MIDIV14Audio"
     Audio.SoundId = AssetId
-    Audio.Volume = math.clamp(tonumber(Genv._MidiVolume) or 1, 0, 1)
-    Audio.Looped = Genv._MidiLoopEnabled == true
+    Audio.Volume = 1
+    Audio.Looped = false
     Audio.PlaybackSpeed = 1
     Audio.Parent = SoundService
 
@@ -212,11 +212,7 @@ function Song:Play()
         self:Update(self.TimePosition, self._lastTimePosition)
         self:Step(DeltaTime)
         if self.TimePosition >= self.TimeLength then
-            if Genv._MidiLoopEnabled then
-                self:JumpTo(0)
-            else
-                self:Pause()
-            end
+            self:Pause()
         end
     end)
     self:Update(0, 0)
