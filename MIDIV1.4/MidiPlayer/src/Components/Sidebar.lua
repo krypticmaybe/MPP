@@ -141,6 +141,17 @@ function Sidebar:Update()
     self:Filter(SidebarFrame.Search.Text)
 end
 
+function Sidebar:GetMidiFiles()
+    local MidiFiles = {}
+    for _, FilePath in ipairs(GetFiles()) do
+        local LowerName = GetFileName(FilePath):lower()
+        if LowerName:match("%.mid$") or LowerName:match("%.midi$") then
+            MidiFiles[#MidiFiles + 1] = FilePath
+        end
+    end
+    return MidiFiles
+end
+
 function Sidebar:Init(Frame)
     SidebarFrame = Frame.Sidebar
     SongTemplate = SidebarFrame.Songs.Song
