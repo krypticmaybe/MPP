@@ -386,6 +386,9 @@ local function CreateMusicXml(Name, TicksPerBeat, BeatsPerBar, BeatType, Notes, 
             end
 
             Output[#Output + 1] = "</measure>"
+            if MeasureIndex % 8 == 0 then
+                task.wait()
+            end
         end
 
         Output[#Output + 1] = "</part>"
@@ -410,9 +413,14 @@ local function ConvertMidi(FilePath)
     local TrackCount = math.max(1, #Score - 1)
     local MaximumEnd = 0
 
+    local EventCounter = 0
     for TrackIndex = 2, #Score do
         local Track = Score[TrackIndex]
         for _, Event in ipairs(Track) do
+            EventCounter = EventCounter + 1
+            if EventCounter % 750 == 0 then
+                task.wait()
+            end
             if Event[1] == "time_signature" then
                 local Numerator = tonumber(Event[3])
                 local DenominatorPower = tonumber(Event[4])
@@ -1135,17 +1143,18 @@ function SheetStudio:_BuildSheetDetail(Record)
     end)
 
     DeleteButton.Activated:Connect(function()
-        if type(deletefile) ~= "function" then
+        local DeleteFunction = deletefile or delfile
+        if type(DeleteFunction) ~= "function" then
             self:_ShowNotice("This executor does not support deleting files.")
             return
         end
         local JsonPath = Record.JsonPath
         local XmlPath = Record.XmlPath or (JsonPath and JsonPath:gsub("%.json$", ".musicxml"))
         if JsonPath then
-            pcall(deletefile, JsonPath)
+            pcall(DeleteFunction, JsonPath)
         end
         if XmlPath then
-            pcall(deletefile, XmlPath)
+            pcall(DeleteFunction, XmlPath)
         end
         self.CurrentRecord = nil
         self:_BuildHistoryList()
@@ -1267,12 +1276,14 @@ function SheetStudio:_RenderSheet(Scroll, Layout, Record)
             }, MeasureFrame)
 
             local StemUp = Y >= StaffTop + 24
-            Make("Frame", {
-                Position = UDim2.fromOffset(StemUp and X + 8 or X + 1, StemUp and Y - 28 or Y + 4),
-                Size = UDim2.fromOffset(1, 29),
-                BackgroundColor3 = White,
-                BorderSizePixel = 0
-            }, MeasureFrame)
+            if Duration < TicksPerBeat * 3.4 then
+                Make("Frame", {
+                    Position = UDim2.fromOffset(StemUp and X + 8 or X + 1, StemUp and Y - 28 or Y + 4),
+                    Size = UDim2.fromOffset(1, 29),
+                    BackgroundColor3 = White,
+                    BorderSizePixel = 0
+                }, MeasureFrame)
+            end
 
             if Duration <= TicksPerBeat * 0.55 then
                 MakeLabel(MeasureFrame, Duration <= TicksPerBeat * 0.3 and "♫" or "♪", UDim2.fromOffset(X + 5, StemUp and Y - 39 or Y + 23), UDim2.fromOffset(18, 18), 13, Enum.TextXAlignment.Center)
