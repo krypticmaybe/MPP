@@ -74,12 +74,6 @@ local function ApplyMobileScale(Frame)
     ScaleObject.Scale = Scale
 end
 
-local function CreateCorner(Target, Radius)
-    local Corner = Instance.new("UICorner")
-    Corner.CornerRadius = UDim.new(0, Radius)
-    Corner.Parent = Target
-end
-
 local function CreateLabel(Parent, Text, Position, Size, TextSize, Color, Font)
     local Label = Instance.new("TextLabel")
     Label.BackgroundTransparency = 1
@@ -92,6 +86,7 @@ local function CreateLabel(Parent, Text, Position, Size, TextSize, Color, Font)
     Label.TextXAlignment = Enum.TextXAlignment.Left
     Label.TextYAlignment = Enum.TextYAlignment.Center
     Label.TextTruncate = Enum.TextTruncate.AtEnd
+    Label.ZIndex = 22
     Label.Parent = Parent
     return Label
 end
@@ -100,197 +95,263 @@ local function CreateButton(Parent, Text, Position, Size, Callback)
     local Button = Instance.new("TextButton")
     Button.Active = true
     Button.AutoButtonColor = true
-    Button.BackgroundColor3 = Color3.fromRGB(43, 43, 43)
-    Button.BorderSizePixel = 0
+    Button.BackgroundColor3 = Color3.fromRGB(70, 70, 70)
+    Button.BorderColor3 = Color3.fromRGB(95, 95, 95)
+    Button.BorderSizePixel = 1
     Button.Font = Enum.Font.GothamSemibold
     Button.Position = Position
     Button.Selectable = true
     Button.Size = Size
     Button.Text = Text
-    Button.TextColor3 = Color3.fromRGB(225, 225, 225)
-    Button.TextSize = 11
-    Button.ZIndex = 12
+    Button.TextColor3 = Color3.fromRGB(235, 235, 235)
+    Button.TextSize = 10
+    Button.ZIndex = 23
     Button.Parent = Parent
-    CreateCorner(Button, 5)
     Button.Activated:Connect(Callback)
     return Button
 end
 
+local function CreateOptionRow(Parent, Text, LayoutOrder)
+    local Row = Instance.new("Frame")
+    Row.BackgroundTransparency = 1
+    Row.BorderSizePixel = 0
+    Row.LayoutOrder = LayoutOrder
+    Row.Size = UDim2.new(1, -4, 0, 32)
+    Row.ZIndex = 21
+    Row.Parent = Parent
+
+    local Label = CreateLabel(Row, Text, UDim2.new(0, 2, 0, 0), UDim2.new(0, 68, 1, 0), 9, Color3.fromRGB(220, 220, 220))
+    Label.TextTruncate = Enum.TextTruncate.AtEnd
+    return Row
+end
+
+local function CreateToggle(Parent, Text, LayoutOrder, GetValue, SetValue)
+    local Row = CreateOptionRow(Parent, Text, LayoutOrder)
+    local Button = CreateButton(Row, "OFF", UDim2.new(1, -55, 0, 4), UDim2.new(0, 52, 0, 24), function()
+        SetValue(not GetValue())
+    end)
+
+    local function Update()
+        local Enabled = GetValue()
+        Button.Text = Enabled and "ON" or "OFF"
+        Button.BackgroundColor3 = Enabled and Color3.fromRGB(105, 105, 105) or Color3.fromRGB(70, 70, 70)
+    end
+
+    Update()
+    return Update
+end
+
+local function CreateStepper(Parent, Text, LayoutOrder, GetValue, SetValue, FormatValue, Minimum, Maximum, Step)
+    local Row = CreateOptionRow(Parent, Text, LayoutOrder)
+    local Minus = CreateButton(Row, "-", UDim2.new(0, 70, 0, 4), UDim2.new(0, 19, 0, 24), function()
+        SetValue(math.max(Minimum, GetValue() - Step))
+    end)
+
+    local ValueLabel = CreateLabel(Row, FormatValue(GetValue()), UDim2.new(0, 91, 0, 0), UDim2.new(0, 32, 1, 0), 9, Color3.fromRGB(245, 245, 245), Enum.Font.GothamSemibold)
+    ValueLabel.TextXAlignment = Enum.TextXAlignment.Center
+
+    local Plus = CreateButton(Row, "+", UDim2.new(0, 125, 0, 4), UDim2.new(0, 19, 0, 24), function()
+        SetValue(math.min(Maximum, GetValue() + Step))
+    end)
+
+    local function Update()
+        ValueLabel.Text = FormatValue(GetValue())
+        Minus.TextTransparency = GetValue() <= Minimum and 0.45 or 0
+        Plus.TextTransparency = GetValue() >= Maximum and 0.45 or 0
+    end
+
+    Update()
+    return Update
+end
+
+local function CreateSettingsPage(Panel, Name)
+    local Page = Instance.new("ScrollingFrame")
+    Page.Name = Name
+    Page.Active = true
+    Page.AutomaticCanvasSize = Enum.AutomaticSize.Y
+    Page.BackgroundTransparency = 1
+    Page.BorderSizePixel = 0
+    Page.CanvasSize = UDim2.new()
+    Page.Position = UDim2.new(0, 7, 0, 116)
+    Page.ScrollBarImageColor3 = Color3.fromRGB(155, 155, 155)
+    Page.ScrollBarImageTransparency = 0.35
+    Page.ScrollBarThickness = 2
+    Page.ScrollingDirection = Enum.ScrollingDirection.Y
+    Page.Size = UDim2.new(1, -14, 1, -123)
+    Page.ZIndex = 21
+    Page.Parent = Panel
+
+    local Padding = Instance.new("UIPadding")
+    Padding.PaddingRight = UDim.new(0, 3)
+    Padding.Parent = Page
+
+    local Layout = Instance.new("UIListLayout")
+    Layout.Padding = UDim.new(0, 3)
+    Layout.SortOrder = Enum.SortOrder.LayoutOrder
+    Layout.Parent = Page
+
+    return Page
+end
+
 local function CreateSidePanel(Frame)
-    local Existing = Gui:FindFirstChild("MIDIV14SidePanel")
+    local Existing = Frame.Parent:FindFirstChild("MIDIV14SidePanel")
     if Existing then
         Existing:Destroy()
     end
 
     local Panel = Instance.new("Frame")
     Panel.Name = "MIDIV14SidePanel"
-    Panel.Active = true
-    Panel.BackgroundColor3 = Color3.fromRGB(27, 27, 27)
-    Panel.BorderSizePixel = 0
+    Panel.Active = false
+    Panel.AnchorPoint = Vector2.new(0, 0)
+    Panel.BackgroundColor3 = Frame.BackgroundColor3
+    Panel.BackgroundTransparency = Frame.BackgroundTransparency
+    Panel.BorderColor3 = Frame.BorderColor3
+    Panel.BorderSizePixel = Frame.BorderSizePixel
     Panel.ClipsDescendants = true
-    Panel.Size = UDim2.new(0, 160, 0, 260)
-    Panel.ZIndex = 10
-    Panel.Parent = Gui
-    CreateCorner(Panel, 7)
+    Panel.Size = UDim2.fromOffset(160, Frame.AbsoluteSize.Y)
+    Panel.ZIndex = math.max(Frame.ZIndex + 1, 20)
+    Panel.Parent = Frame.Parent
 
-    local Stroke = Instance.new("UIStroke")
-    Stroke.Color = Color3.fromRGB(72, 72, 72)
-    Stroke.Transparency = 0.2
-    Stroke.Thickness = 1
-    Stroke.Parent = Panel
-
-    local Header = Instance.new("Frame")
-    Header.Name = "Header"
-    Header.Active = true
-    Header.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
-    Header.BorderSizePixel = 0
-    Header.Size = UDim2.new(1, 0, 0, 34)
-    Header.ZIndex = 11
-    Header.Parent = Panel
-
-    local SetTab
-
-    local MidiTab = CreateButton(Header, "midi", UDim2.new(0, 5, 0, 5), UDim2.new(0, 70, 0, 24), function()
-        SetTab("MIDI")
-    end)
+    local Heading = CreateLabel(Panel, "OPTIONS", UDim2.new(0, 8, 0, 7), UDim2.new(1, -16, 0, 22), 12, Color3.fromRGB(245, 245, 245), Enum.Font.GothamBold)
 
     local Divider = Instance.new("Frame")
-    Divider.BackgroundColor3 = Color3.fromRGB(95, 95, 95)
+    Divider.BackgroundColor3 = Color3.fromRGB(115, 115, 115)
+    Divider.BackgroundTransparency = 0.45
     Divider.BorderSizePixel = 0
-    Divider.Position = UDim2.new(0, 79, 0, 8)
-    Divider.Size = UDim2.new(0, 1, 0, 18)
-    Divider.ZIndex = 12
-    Divider.Parent = Header
+    Divider.Position = UDim2.new(0, 8, 0, 34)
+    Divider.Size = UDim2.new(1, -16, 0, 1)
+    Divider.ZIndex = 21
+    Divider.Parent = Panel
 
-    local OptionsTab = CreateButton(Header, "Options", UDim2.new(0, 85, 0, 5), UDim2.new(0, 70, 0, 24), function()
-        SetTab("Options")
+    local ModeHeading = CreateLabel(Panel, "Mode Type:", UDim2.new(0, 8, 0, 43), UDim2.new(1, -16, 0, 20), 10, Color3.fromRGB(230, 230, 230), Enum.Font.GothamSemibold)
+
+    local BlatantButton = CreateButton(Panel, "Blatant", UDim2.new(0, 8, 0, 65), UDim2.new(0, 69, 0, 24), function()
+        Controller:SetModeType("Blatant")
     end)
 
-    local MidiPage = Instance.new("Frame")
-    MidiPage.Name = "MIDI"
-    MidiPage.BackgroundTransparency = 1
-    MidiPage.Position = UDim2.new(0, 8, 0, 42)
-    MidiPage.Size = UDim2.new(1, -16, 1, -50)
-    MidiPage.ZIndex = 11
-    MidiPage.Parent = Panel
-
-    local OptionsPage = Instance.new("Frame")
-    OptionsPage.Name = "Options"
-    OptionsPage.BackgroundTransparency = 1
-    OptionsPage.Position = MidiPage.Position
-    OptionsPage.Size = MidiPage.Size
-    OptionsPage.Visible = false
-    OptionsPage.ZIndex = 11
-    OptionsPage.Parent = Panel
-
-    local SongHeading = CreateLabel(MidiPage, "CURRENT SONG", UDim2.new(0, 3, 0, 5), UDim2.new(1, -6, 0, 18), 9, Color3.fromRGB(145, 145, 145), Enum.Font.GothamSemibold)
-    local SongName = CreateLabel(MidiPage, "No song selected", UDim2.new(0, 3, 0, 26), UDim2.new(1, -6, 0, 34), 12, Color3.fromRGB(240, 240, 240), Enum.Font.GothamBold)
-    SongName.TextWrapped = true
-    SongName.TextYAlignment = Enum.TextYAlignment.Top
-
-    local PlaybackStatus = CreateLabel(MidiPage, "Stopped", UDim2.new(0, 3, 0, 65), UDim2.new(1, -6, 0, 18), 10, Color3.fromRGB(165, 165, 165))
-
-    local PlayButton = CreateButton(MidiPage, "Play", UDim2.new(0, 2, 0, 94), UDim2.new(0.5, -5, 0, 30), function()
-        local CurrentSong = Controller.CurrentSong
-        if not CurrentSong then
-            return
-        end
-        if CurrentSong.IsPlaying then
-            CurrentSong:Pause()
-        else
-            CurrentSong:Play()
-        end
+    local LegitButton = CreateButton(Panel, "Legit", UDim2.new(0, 83, 0, 65), UDim2.new(0, 69, 0, 24), function()
+        Controller:SetModeType("Legit")
     end)
 
-    CreateButton(MidiPage, "Stop", UDim2.new(0.5, 3, 0, 94), UDim2.new(0.5, -5, 0, 30), function()
-        local CurrentSong = Controller.CurrentSong
-        if CurrentSong then
-            CurrentSong:Stop()
-        end
+    local ModeDescription = CreateLabel(Panel, "", UDim2.new(0, 8, 0, 89), UDim2.new(1, -16, 0, 20), 9, Color3.fromRGB(175, 175, 175))
+
+    local BlatantPage = CreateSettingsPage(Panel, "BlatantOptions")
+    local LegitPage = CreateSettingsPage(Panel, "LegitOptions")
+    LegitPage.Visible = false
+
+    local AutoPlayBlatantUpdate = CreateToggle(BlatantPage, "Auto play", 1, function()
+        return Controller.AutoPlayEnabled
+    end, function(Value)
+        Controller:SetAutoPlayEnabled(Value)
     end)
 
-    local ModeHeading = CreateLabel(OptionsPage, "Mode Type:", UDim2.new(0, 3, 0, 8), UDim2.new(1, -6, 0, 23), 12, Color3.fromRGB(240, 240, 240), Enum.Font.GothamSemibold)
-    local ModeDescription = CreateLabel(OptionsPage, "Choose a playback mode.", UDim2.new(0, 3, 0, 32), UDim2.new(1, -6, 0, 28), 9, Color3.fromRGB(150, 150, 150))
-    ModeDescription.TextWrapped = true
-    ModeDescription.TextYAlignment = Enum.TextYAlignment.Top
+    local LoopBlatantUpdate = CreateToggle(BlatantPage, "Loop song", 2, function()
+        return Controller.LoopEnabled
+    end, function(Value)
+        Controller:SetLoopEnabled(Value)
+    end)
 
-    local BlatantButton
-    local LegitButton
+    local RestartUpdate = CreateToggle(BlatantPage, "Restart on play", 3, function()
+        return Controller.RestartOnPlay
+    end, function(Value)
+        Controller:SetRestartOnPlay(Value)
+    end)
+
+    local InstantRow = CreateOptionRow(BlatantPage, "Note input", 4)
+    local InstantValue = CreateLabel(InstantRow, "INSTANT", UDim2.new(0, 82, 0, 0), UDim2.new(0, 61, 1, 0), 9, Color3.fromRGB(235, 235, 235), Enum.Font.GothamBold)
+    InstantValue.TextXAlignment = Enum.TextXAlignment.Center
+
+    local AutoPlayLegitUpdate = CreateToggle(LegitPage, "Auto play", 1, function()
+        return Controller.AutoPlayEnabled
+    end, function(Value)
+        Controller:SetAutoPlayEnabled(Value)
+    end)
+
+    local LoopLegitUpdate = CreateToggle(LegitPage, "Loop song", 2, function()
+        return Controller.LoopEnabled
+    end, function(Value)
+        Controller:SetLoopEnabled(Value)
+    end)
+
+    local StartDelayUpdate = CreateStepper(LegitPage, "Start delay", 3, function()
+        return Controller.LegitStartDelay
+    end, function(Value)
+        Controller:SetLegitStartDelay(Value)
+    end, function(Value)
+        return string.format("%.1fs", Value)
+    end, 1.5, 5, 0.1)
+
+    local HumanizedUpdate = CreateToggle(LegitPage, "Humanize", 4, function()
+        return Controller.LegitHumanizedTiming
+    end, function(Value)
+        Controller:SetLegitHumanizedTiming(Value)
+    end)
+
+    local TimingVariationUpdate = CreateStepper(LegitPage, "Note variance", 5, function()
+        return math.round(Controller.LegitTimingVariation * 1000)
+    end, function(Value)
+        Controller:SetLegitTimingVariation(Value / 1000)
+    end, function(Value)
+        return tostring(Value) .. "ms"
+    end, 0, 100, 5)
 
     local function UpdateMode()
-        local Mode = Controller.ModeType
-        BlatantButton.BackgroundColor3 = Mode == "Blatant" and Color3.fromRGB(83, 83, 83) or Color3.fromRGB(43, 43, 43)
-        LegitButton.BackgroundColor3 = Mode == "Legit" and Color3.fromRGB(83, 83, 83) or Color3.fromRGB(43, 43, 43)
-        BlatantButton.TextColor3 = Mode == "Blatant" and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(190, 190, 190)
-        LegitButton.TextColor3 = Mode == "Legit" and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(190, 190, 190)
+        local IsBlatant = Controller.ModeType == "Blatant"
+
+        BlatantButton.BackgroundColor3 = IsBlatant and Color3.fromRGB(105, 105, 105) or Color3.fromRGB(70, 70, 70)
+        LegitButton.BackgroundColor3 = IsBlatant and Color3.fromRGB(70, 70, 70) or Color3.fromRGB(105, 105, 105)
+        BlatantButton.TextColor3 = IsBlatant and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(195, 195, 195)
+        LegitButton.TextColor3 = IsBlatant and Color3.fromRGB(195, 195, 195) or Color3.fromRGB(255, 255, 255)
+
+        BlatantPage.Visible = IsBlatant
+        LegitPage.Visible = not IsBlatant
+        ModeDescription.Text = IsBlatant and "Instant note playback" or "Waits before MIDI playback"
+
+        AutoPlayBlatantUpdate()
+        LoopBlatantUpdate()
+        RestartUpdate()
+        AutoPlayLegitUpdate()
+        LoopLegitUpdate()
+        StartDelayUpdate()
+        HumanizedUpdate()
+        TimingVariationUpdate()
     end
 
-    BlatantButton = CreateButton(OptionsPage, "Blatant", UDim2.new(0, 2, 0, 72), UDim2.new(0.5, -5, 0, 31), function()
-        Controller:SetModeType("Blatant")
-        UpdateMode()
-    end)
+    BlatantButton.Activated:Connect(UpdateMode)
+    LegitButton.Activated:Connect(UpdateMode)
 
-    LegitButton = CreateButton(OptionsPage, "Legit", UDim2.new(0.5, 3, 0, 72), UDim2.new(0.5, -5, 0, 31), function()
-        Controller:SetModeType("Legit")
-        UpdateMode()
-    end)
-
-    local SelectedMode = CreateLabel(OptionsPage, "Selected: " .. Controller.ModeType, UDim2.new(0, 3, 0, 112), UDim2.new(1, -6, 0, 20), 10, Color3.fromRGB(175, 175, 175))
-
-    SetTab = function(Tab)
-        local IsMidi = Tab == "MIDI"
-        MidiPage.Visible = IsMidi
-        OptionsPage.Visible = not IsMidi
-        MidiTab.BackgroundColor3 = IsMidi and Color3.fromRGB(72, 72, 72) or Color3.fromRGB(43, 43, 43)
-        OptionsTab.BackgroundColor3 = IsMidi and Color3.fromRGB(43, 43, 43) or Color3.fromRGB(72, 72, 72)
+    local function UpdatePanelPosition()
+        local AbsolutePosition = Frame.AbsolutePosition
+        local AbsoluteSize = Frame.AbsoluteSize
+        Panel.Position = UDim2.fromOffset(AbsolutePosition.X + AbsoluteSize.X + 6, AbsolutePosition.Y)
+        Panel.Size = UDim2.fromOffset(160, AbsoluteSize.Y)
+        Panel.BackgroundColor3 = Frame.BackgroundColor3
+        Panel.BackgroundTransparency = Frame.BackgroundTransparency
+        Panel.BorderColor3 = Frame.BorderColor3
+        Panel.BorderSizePixel = Frame.BorderSizePixel
     end
 
-    local function Update()
-        local CurrentSong = Controller.CurrentSong
-        if CurrentSong then
-            SongName.Text = CurrentSong.Name
-            PlaybackStatus.Text = CurrentSong.IsPlaying and "Playing" or "Paused"
-            PlayButton.Text = CurrentSong.IsPlaying and "Pause" or "Play"
-        else
-            SongName.Text = "No song selected"
-            PlaybackStatus.Text = "Stopped"
-            PlayButton.Text = "Play"
-        end
-
-        SelectedMode.Text = "Selected: " .. Controller.ModeType
-        UpdateMode()
+    for _, Property in ipairs({ "Position", "Size", "AbsolutePosition", "AbsoluteSize", "BackgroundColor3", "BackgroundTransparency", "BorderColor3", "BorderSizePixel" }) do
+        Frame:GetPropertyChangedSignal(Property):Connect(UpdatePanelPosition)
     end
 
-    Controller.FileLoaded:Connect(Update)
-
-    SetTab("MIDI")
-    Update()
-    FastDraggable(Panel, Header)
-
-    local function PositionPanel()
-        local Camera = Workspace.CurrentCamera
-        local ViewportSize = Camera and Camera.ViewportSize or Vector2.new(1280, 720)
-        local FramePosition = Frame.AbsolutePosition
-        local FrameSize = Frame.AbsoluteSize
-        local X = FramePosition.X + FrameSize.X + 8
-
-        if X + 160 > ViewportSize.X then
-            X = FramePosition.X - 168
-        end
-
-        X = math.clamp(X, 8, math.max(8, ViewportSize.X - 168))
-        local Y = math.clamp(FramePosition.Y, 8, math.max(8, ViewportSize.Y - 268))
-        Panel.Position = UDim2.fromOffset(X, Y)
-    end
-
-    task.defer(function()
-        task.wait()
-        PositionPanel()
-        local Camera = Workspace.CurrentCamera
-        if Camera then
-            Camera:GetPropertyChangedSignal("ViewportSize"):Connect(PositionPanel)
+    task.spawn(function()
+        while Panel.Parent do
+            AutoPlayBlatantUpdate()
+            LoopBlatantUpdate()
+            RestartUpdate()
+            AutoPlayLegitUpdate()
+            LoopLegitUpdate()
+            StartDelayUpdate()
+            HumanizedUpdate()
+            TimingVariationUpdate()
+            UpdateMode()
+            task.wait(0.2)
         end
     end)
+
+    UpdatePanelPosition()
+    UpdateMode()
 
     return Panel
 end
