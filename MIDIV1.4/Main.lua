@@ -1,6 +1,6 @@
 -- test
 
-local Version = "1.4.10"
+local Version = "1.4.11"
 local Root = "MIDIV1.4"
 local PackageRoot = Root .. "/MidiPlayer"
 local MarkerPath = Root .. "/.version"
@@ -127,6 +127,7 @@ local Files = {
     "MIDIV1.4/MidiPlayer/src/Components/Controller.lua",
     "MIDIV1.4/MidiPlayer/src/Components/Preview.lua",
     "MIDIV1.4/MidiPlayer/src/Components/Sidebar.lua",
+    "MIDIV1.4/MidiPlayer/src/Components/SheetStudio.lua",
     "MIDIV1.4/MidiPlayer/src/FastDraggable.lua",
     "MIDIV1.4/MidiPlayer/src/FastTween.lua",
     "MIDIV1.4/MidiPlayer/src/Input.lua",
