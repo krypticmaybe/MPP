@@ -1,6 +1,6 @@
 -- mvp
 
-local Version = "1.4.15"
+local Version = "1.4.16"
 local Root = "MIDIV1.4"
 local PackageRoot = Root .. "/MidiPlayer"
 local MarkerPath = Root .. "/.version"
