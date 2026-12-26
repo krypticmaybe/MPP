@@ -1,6 +1,6 @@
 -- test
 
-local Version = "1.4.11"
+local Version = "1.4.12"
 local Root = "MIDIV1.4"
 local PackageRoot = Root .. "/MidiPlayer"
 local MarkerPath = Root .. "/.version"
