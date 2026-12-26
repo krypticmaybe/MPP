@@ -1,6 +1,7 @@
-# MIDIV1.4
+# MIDIV1.4 / Zynorpion Midi Player
 
-A Roblox MIDI piano player with desktop executor support and touch-friendly UI controls.
+A Roblox MIDI piano player with new features/fixes and supports.
+## NOTICE: WE ARE NOT RESPONSIBLE FOR ANY TERMINATION OF ANY GAME.
 
 ## Features
 
@@ -14,7 +15,7 @@ A Roblox MIDI piano player with desktop executor support and touch-friendly UI c
 
 ## Install
 
-1. Download the entire `MIDIV1.4` folder to your executor's workspace/files directory.
+1. Download the entire `MIDIV1.4` folder to your thing workspace/files directory.
 2. Place files in `MIDIV1.4/midi/`.
 3. Run `MIDIV1.4/Main.lua`.
 
