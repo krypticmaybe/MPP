@@ -22,6 +22,8 @@ Genv.RightHand = true
 Genv._hideSongPreview = Genv._hideSongPreview or false
 Genv._MidiLoopEnabled = Genv._MidiLoopEnabled or false
 Genv._MidiVolume = Genv._MidiVolume or 1
+Controller.LoopEnabled = Genv._MidiLoopEnabled == true
+Controller.VolumeValue = math.clamp(tonumber(Genv._MidiVolume) or 1, 0, 1)
 
 local UserInputService = game:GetService("UserInputService")
 local RunService = game:GetService("RunService")
