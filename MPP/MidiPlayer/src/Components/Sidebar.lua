@@ -36,7 +36,7 @@ local function LoadFavorites()
     end
     for FilePath, IsFavorite in pairs(Data) do
         if type(FilePath) == "string" and IsFavorite == true then
-            local NormalizedPath = FilePath:gsub("\\\\", "/"):gsub("^MIDIV1%.4/midi/", "MPP/Midi/")
+            local NormalizedPath = FilePath:gsub("\\", "/"):gsub("^MIDIV1%.4/midi/", "MPP/Midi/")
             Favorites[NormalizedPath] = true
         end
     end
