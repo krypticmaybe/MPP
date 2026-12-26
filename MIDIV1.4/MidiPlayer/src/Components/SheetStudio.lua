@@ -465,6 +465,7 @@ local function ConvertMidi(FilePath)
     local MeasureCount = math.max(1, math.ceil(MaximumEnd / TicksPerMeasure))
     local Name = DisplayName(FilePath)
     local Created = os.time()
+    EnsureSheetFolder()
     local BaseName = MakeSafeName(Name) .. "_" .. tostring(Created)
     local BasePath = SheetDirectory .. "/" .. BaseName
     local Suffix = 1
