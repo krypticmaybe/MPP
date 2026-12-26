@@ -148,6 +148,8 @@ local function CreateSidePanel(Frame)
     Header.ZIndex = 11
     Header.Parent = Panel
 
+    local SetTab
+
     local MidiTab = CreateButton(Header, "midi", UDim2.new(0, 5, 0, 5), UDim2.new(0, 70, 0, 24), function()
         SetTab("MIDI")
     end)
@@ -235,7 +237,7 @@ local function CreateSidePanel(Frame)
 
     local SelectedMode = CreateLabel(OptionsPage, "Selected: " .. Controller.ModeType, UDim2.new(0, 3, 0, 112), UDim2.new(1, -6, 0, 20), 10, Color3.fromRGB(175, 175, 175))
 
-    local function SetTab(Tab)
+    SetTab = function(Tab)
         local IsMidi = Tab == "MIDI"
         MidiPage.Visible = IsMidi
         OptionsPage.Visible = not IsMidi
