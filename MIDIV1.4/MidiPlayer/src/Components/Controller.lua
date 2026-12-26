@@ -9,12 +9,15 @@ local Preview = require(MidiPlayer.Components.Preview)
 local Controller = {
     CurrentSong = nil;
     FileLoaded = Signal.new();
+    ModeType = "Blatant";
 }
 
 local Genv = (getgenv and getgenv()) or _G
 Genv.LeftHand = true
 Genv.RightHand = true
 Genv._hideSongPreview = Genv._hideSongPreview or false
+Genv._MidiModeType = Genv._MidiModeType == "Legit" and "Legit" or "Blatant"
+Controller.ModeType = Genv._MidiModeType
 
 local UserInputService = game:GetService("UserInputService")
 local RunService = game:GetService("RunService")
@@ -243,6 +246,12 @@ function Controller:_StartMissScrubber()
         end
         self:Update()
     end)
+end
+
+function Controller:SetModeType(Value)
+    self.ModeType = Value == "Legit" and "Legit" or "Blatant"
+    Genv._MidiModeType = self.ModeType
+    return self.ModeType
 end
 
 return Controller
