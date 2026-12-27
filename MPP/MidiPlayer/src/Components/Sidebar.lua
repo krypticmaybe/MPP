@@ -2,18 +2,25 @@ local MidiPlayer = script:FindFirstAncestor("MidiPlayer")
 local Thread = require(MidiPlayer.Util.Thread)
 local Controller = require(MidiPlayer.Components.Controller)
 local FastTween = require(MidiPlayer.FastTween)
+local AssetLoader = require(MidiPlayer.AssetLoader)
 
 local Sidebar = {}
 local Elements = {}
 local FavoriteButtons = {}
-local FavoriteImage = "rbxassetid://121106070017957"
-local NonFavoriteImage = "rbxassetid://71023809654860"
+local PinIcons = {}
+local FavoriteImage = AssetLoader:Get("rbxassetid://121106070017957")
+local NonFavoriteImage = AssetLoader:Get("rbxassetid://71023809654860")
+local PinnedImage = "rbxassetid://116814387809557"
+local UnpinnedImage = "rbxassetid://83047670009544"
+local RainingTacosPath = "MPP/Midi/Raining Tacos - Parry Gripp.mid"
+local PinStatePath = "MPP/raining-tacos-pin.json"
 local TweenSettings = { 0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out }
 local MidiDirectory = "MPP/Midi"
 local FavoritesPath = "MPP/favorites.json"
 local LegacyFavoritesPath = "MIDIV1.4/favorites.json"
 local HttpService = game:GetService("HttpService")
 local Favorites = {}
+local RainingTacosPinned = true
 local SidebarFrame
 local SongTemplate
 local SearchBox
@@ -60,6 +67,50 @@ local function SaveFavorites()
     end
     local WriteSuccess = pcall(writefile, FavoritesPath, Encoded)
     return WriteSuccess
+end
+
+local function LoadPinState()
+    RainingTacosPinned = true
+    if type(isfile) ~= "function" or type(readfile) ~= "function" or not isfile(PinStatePath) then
+        return
+    end
+    local Success, Raw = pcall(readfile, PinStatePath)
+    if not Success or type(Raw) ~= "string" then
+        return
+    end
+    local DecodeSuccess, Data = pcall(function()
+        return HttpService:JSONDecode(Raw)
+    end)
+    if DecodeSuccess and type(Data) == "table" and type(Data.Pinned) == "boolean" then
+        RainingTacosPinned = Data.Pinned
+    end
+end
+
+local function SavePinState()
+    if type(writefile) ~= "function" then
+        return false
+    end
+    local Success, Encoded = pcall(function()
+        return HttpService:JSONEncode({ Pinned = RainingTacosPinned })
+    end)
+    if not Success then
+        return false
+    end
+    local WriteSuccess = pcall(writefile, PinStatePath, Encoded)
+    return WriteSuccess
+end
+
+local function SetPinAppearance(PinIcon)
+    if not PinIcon then
+        return
+    end
+    PinIcon.Image = AssetLoader:Get(RainingTacosPinned and PinnedImage or UnpinnedImage)
+    PinIcon.ImageRectSize = Vector2.zero
+    PinIcon.ImageRectOffset = Vector2.zero
+    PinIcon.ImageTransparency = 0
+    PinIcon.BackgroundTransparency = 1
+    PinIcon.BorderSizePixel = 0
+    PinIcon.Active = true
 end
 
 local function GetFileName(FilePath)
@@ -155,6 +206,32 @@ function Sidebar:CreateElement(FilePath)
     FavoriteButtons[FilePath] = FavoriteButton
     SetFavoriteAppearance(FilePath, FavoriteButton)
 
+    if FilePath == RainingTacosPath then
+        local PinIcon
+        for _, Descendant in ipairs(Element:GetDescendants()) do
+            if Descendant:IsA("ImageLabel") and Descendant.Name ~= "Selection" then
+                PinIcon = Descendant
+                break
+            end
+        end
+        if not PinIcon then
+            PinIcon = Instance.new("ImageButton")
+            PinIcon.Name = "RainingTacosPin"
+            PinIcon.AnchorPoint = Vector2.new(0, 0.5)
+            PinIcon.Position = UDim2.new(0, 6, 0.5, 0)
+            PinIcon.Size = UDim2.fromOffset(16, 16)
+            PinIcon.BackgroundTransparency = 1
+            PinIcon.BorderSizePixel = 0
+            PinIcon.AutoButtonColor = false
+            PinIcon.ScaleType = Enum.ScaleType.Fit
+            PinIcon.Parent = Element
+        end
+        PinIcon.Active = true
+        PinIcon.Selectable = false
+        PinIcons[FilePath] = PinIcon
+        SetPinAppearance(PinIcon)
+    end
+
     Elements[FilePath] = Element
     local CurrentSong = Controller.CurrentSong
     local Selected = CurrentSong and CurrentSong.Path == FilePath
@@ -174,6 +251,22 @@ function Sidebar:CreateElement(FilePath)
             and PressPosition.Y >= HeartPosition.Y
             and PressPosition.Y <= HeartPosition.Y + HeartSize.Y
         if OnFavorite then
+            return
+        end
+
+        local PinIcon = PinIcons[FilePath]
+        local PinPosition = PinIcon and PinIcon.AbsolutePosition
+        local PinSize = PinIcon and PinIcon.AbsoluteSize
+        local OnPin = PinPosition ~= nil
+            and PressPosition.X >= PinPosition.X
+            and PressPosition.X <= PinPosition.X + PinSize.X
+            and PressPosition.Y >= PinPosition.Y
+            and PressPosition.Y <= PinPosition.Y + PinSize.Y
+        if OnPin and FilePath == RainingTacosPath then
+            RainingTacosPinned = not RainingTacosPinned
+            SavePinState()
+            SetPinAppearance(PinIcon)
+            self:Update()
             return
         end
 
@@ -282,6 +375,11 @@ end
 function Sidebar:Update()
     local Files = GetFiles()
     table.sort(Files, function(Left, Right)
+        local LeftPreset = Left == RainingTacosPath
+        local RightPreset = Right == RainingTacosPath
+        if LeftPreset ~= RightPreset then
+            return RainingTacosPinned and LeftPreset or not RainingTacosPinned and RightPreset
+        end
         local LeftFavorite = Favorites[Left] == true
         local RightFavorite = Favorites[Right] == true
         if LeftFavorite ~= RightFavorite then
@@ -299,6 +397,7 @@ function Sidebar:Update()
         if not Existing[FilePath] or not Element.Parent then
             Elements[FilePath] = nil
             FavoriteButtons[FilePath] = nil
+            PinIcons[FilePath] = nil
             Element:Destroy()
         end
     end
@@ -313,6 +412,9 @@ function Sidebar:Update()
             local FavoriteButton = FavoriteButtons[FilePath]
             if FavoriteButton then
                 SetFavoriteAppearance(FilePath, FavoriteButton)
+            end
+            if FilePath == RainingTacosPath then
+                SetPinAppearance(PinIcons[FilePath])
             end
         end
     end
@@ -332,6 +434,7 @@ end
 
 function Sidebar:Init(Frame)
     LoadFavorites()
+    LoadPinState()
     SidebarFrame = Frame.Sidebar
     SongTemplate = SidebarFrame.Songs.Song
     SongTemplate.Parent = nil
@@ -361,6 +464,14 @@ function Sidebar:Init(Frame)
 
     Thread.DelayRepeat(1, self.Update, self)
     self:Update()
+    if Elements[RainingTacosPath] then
+        local Success, ErrorMessage = pcall(function()
+            Controller:Select(RainingTacosPath)
+        end)
+        if not Success then
+            warn("MPP could not select the preset MIDI Raining Tacos - Parry Gripp: " .. tostring(ErrorMessage))
+        end
+    end
 end
 
 return Sidebar
