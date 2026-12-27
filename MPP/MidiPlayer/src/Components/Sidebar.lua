@@ -14,6 +14,7 @@ local HttpService = game:GetService("HttpService")
 local Favorites = {}
 local SidebarFrame
 local SongTemplate
+local SearchBox
 
 local function LoadFavorites()
     Favorites = {}
@@ -265,7 +266,7 @@ function Sidebar:Update()
         end
     end
 
-    self:Filter(SidebarFrame.Search.Text)
+    self:Filter(SearchBox.Text)
 end
 function Sidebar:GetMidiFiles()
     local MidiFiles = {}
@@ -283,9 +284,31 @@ function Sidebar:Init(Frame)
     SidebarFrame = Frame.Sidebar
     SongTemplate = SidebarFrame.Songs.Song
     SongTemplate.Parent = nil
+    SearchBox = SidebarFrame.Search
 
-    SidebarFrame.Search:GetPropertyChangedSignal("Text"):Connect(function()
-        self:Filter(SidebarFrame.Search.Text)
+    local SearchAbsolutePosition = SearchBox.AbsolutePosition
+    local SearchAbsoluteSize = SearchBox.AbsoluteSize
+    local FrameAbsolutePosition = Frame.AbsolutePosition
+    SearchBox.Parent = Frame
+    SearchBox.AnchorPoint = Vector2.zero
+    SearchBox.Position = UDim2.fromOffset(
+        SearchAbsolutePosition.X - FrameAbsolutePosition.X,
+        SearchAbsolutePosition.Y - FrameAbsolutePosition.Y
+    )
+    SearchBox.Size = UDim2.fromOffset(SearchAbsoluteSize.X, SearchAbsoluteSize.Y)
+    SearchBox.ZIndex = 10
+
+    for _, Descendant in ipairs(SearchBox:GetDescendants()) do
+        if Descendant:IsA("GuiObject") then
+            Descendant.ZIndex = 10
+        end
+    end
+
+    SidebarFrame.Visible = SearchBox.Text == ""
+
+    SearchBox:GetPropertyChangedSignal("Text"):Connect(function()
+        SidebarFrame.Visible = SearchBox.Text == ""
+        self:Filter(SearchBox.Text)
     end)
 
     Controller.FileLoaded:Connect(function(Song)
