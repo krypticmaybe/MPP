@@ -193,11 +193,18 @@ function Controller:_StartPlaybackButton()
 end
 
 function Controller:_PositionHandButtons()
-    local RightHand = Controls.RightHand
-    local LeftHand = Controls.LeftHand
-    local MissIcon = Controls.DIcon
+    local RightHand = Controls:FindFirstChild("RightHand", true)
+    local LeftHand = Controls:FindFirstChild("LeftHand", true)
+    local MissIcon = Controls:FindFirstChild("DIcon", true)
+    local MissLabel = Controls:FindFirstChild("Miss", true)
+    local MissScrubber = Controls:FindFirstChild("MissScrubber", true)
 
-    if not RightHand or not LeftHand or not MissIcon then
+    if not RightHand or not LeftHand then
+        return
+    end
+
+    local MissTarget = MissIcon or MissLabel or MissScrubber
+    if not MissTarget or not MissTarget:IsA("GuiObject") then
         return
     end
 
@@ -211,34 +218,34 @@ function Controller:_PositionHandButtons()
         return
     end
 
-    local MissPosition = MissIcon.AbsolutePosition
-    local MissSize = MissIcon.AbsoluteSize
+    local TargetPosition = MissTarget.AbsolutePosition
+    local TargetSize = MissTarget.AbsoluteSize
     local ParentPosition = HandParent.AbsolutePosition
     local HandSize = 18
     local HandGap = 3
     local GroupWidth = HandSize * 2 + HandGap
-    local EdgeGap = 6
-    local GroupX = MissPosition.X - GroupWidth - EdgeGap
-    local GroupY = MissPosition.Y + (MissSize.Y - HandSize) / 2
+    local EdgeGap = 5
+    local GroupX = TargetPosition.X - GroupWidth - EdgeGap
+    local GroupY = TargetPosition.Y + (TargetSize.Y - HandSize) / 2
 
     RightHand.AnchorPoint = Vector2.zero
     LeftHand.AnchorPoint = Vector2.zero
     RightHand.Size = UDim2.fromOffset(HandSize, HandSize)
     LeftHand.Size = UDim2.fromOffset(HandSize, HandSize)
-    LeftHand.Position = UDim2.fromScale(
-        (GroupX - ParentPosition.X) / ParentSize.X,
-        (GroupY - ParentPosition.Y) / ParentSize.Y
+    LeftHand.Position = UDim2.fromOffset(
+        GroupX - ParentPosition.X,
+        GroupY - ParentPosition.Y
     )
-    RightHand.Position = UDim2.fromScale(
-        (GroupX + HandSize + HandGap - ParentPosition.X) / ParentSize.X,
-        (GroupY - ParentPosition.Y) / ParentSize.Y
+    RightHand.Position = UDim2.fromOffset(
+        GroupX + HandSize + HandGap - ParentPosition.X,
+        GroupY - ParentPosition.Y
     )
 
     for _, HandButton in ipairs({ LeftHand, RightHand }) do
         HandButton.BackgroundTransparency = 1
         HandButton.BorderSizePixel = 0
         HandButton.AutoButtonColor = false
-        HandButton.ZIndex = math.max(MissIcon.ZIndex, Controls.Miss.ZIndex) + 1
+        HandButton.ZIndex = math.max(MissTarget.ZIndex, MissLabel and MissLabel.ZIndex or 1) + 1
     end
 
     Controls.BackgroundTransparency = 1
