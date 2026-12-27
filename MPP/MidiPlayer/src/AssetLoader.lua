@@ -2,13 +2,15 @@ local AssetLoader = {}
 local Environment = _G
 local AssetDirectory = "MPP/Images"
 local LoadedAssets = {}
+local LoadedLocalAssets = {}
 local WatchedObjects = setmetatable({}, { __mode = "k" })
 local WatchedRoots = setmetatable({}, { __mode = "k" })
 local QueuedAssets = {}
 local AssetCallbacks = {}
 local BoundProperties = setmetatable({}, { __mode = "k" })
 local AssetQueue = {}
-local WorkerRunning = false
+local ActiveWorkers = 0
+local MaxWorkers = 4
 local HttpService = game:GetService("HttpService")
 local PngSignature = string.char(137, 80, 78, 71, 13, 10, 26, 10)
 local ImageProperties = {
@@ -27,50 +29,103 @@ if type(getgenv) == "function" then
     end
 end
 
-local function GetRequest()
+local function AddFunction(List, Candidate)
+    if type(Candidate) == "function" and not table.find(List, Candidate) then
+        List[#List + 1] = Candidate
+    end
+end
+
+local function GetRequestFunctions()
+    local Functions = {}
+
     for _, Name in ipairs({ "request", "http_request" }) do
-        local Candidate = Environment[Name] or _G[Name]
-        if type(Candidate) == "function" then
-            return Candidate
-        end
+        AddFunction(Functions, Environment[Name])
+        AddFunction(Functions, _G[Name])
     end
 
     for _, Name in ipairs({ "syn", "http" }) do
-        local Container = Environment[Name] or _G[Name]
-        if type(Container) == "table" and type(Container.request) == "function" then
-            return Container.request
+        local Container = Environment[Name]
+        if type(Container) == "table" then
+            AddFunction(Functions, Container.request)
+        end
+
+        Container = _G[Name]
+        if type(Container) == "table" then
+            AddFunction(Functions, Container.request)
         end
     end
 
-    return nil
+    return Functions
 end
 
-local function GetAssetFunction()
+local function GetAssetFunctions()
+    local Functions = {}
+
     for _, Name in ipairs({ "getcustomasset", "getsynasset", "getasset" }) do
-        local Candidate = Environment[Name] or _G[Name]
-        if type(Candidate) == "function" then
-            return Candidate
+        AddFunction(Functions, Environment[Name])
+        AddFunction(Functions, _G[Name])
+    end
+
+    for _, ContainerName in ipairs({ "syn", "http" }) do
+        local Container = Environment[ContainerName]
+        if type(Container) == "table" then
+            AddFunction(Functions, Container.getcustomasset)
+            AddFunction(Functions, Container.getsynasset)
+            AddFunction(Functions, Container.getasset)
+        end
+
+        Container = _G[ContainerName]
+        if type(Container) == "table" then
+            AddFunction(Functions, Container.getcustomasset)
+            AddFunction(Functions, Container.getsynasset)
+            AddFunction(Functions, Container.getasset)
         end
     end
 
-    return nil
+    return Functions
 end
 
-local function IsAlreadyPng(Asset)
-    return type(Asset) == "string" and Asset:lower():match("%.png[%?#]?$") ~= nil
+local function IsRemoteAsset(Asset)
+    if type(Asset) ~= "string" then
+        return false
+    end
+
+    local Lower = Asset:lower()
+    return Lower:match("^https?://") ~= nil
+        or Lower:match("^rbxasset://") ~= nil
+        or Lower:match("^rbxgameasset://") ~= nil
+        or Lower:match("^rbxassetid://") ~= nil
+        or Lower:match("^rbxthumb://") ~= nil
+end
+
+local function IsDirectPng(Asset)
+    if type(Asset) ~= "string" then
+        return false
+    end
+
+    local Lower = Asset:lower()
+    return Lower:match("^https?://") ~= nil
+        and Lower:match("%.png([%?#].*)?$") ~= nil
+end
+
+local function IsLocalPng(Asset)
+    if type(Asset) ~= "string" or IsRemoteAsset(Asset) then
+        return false
+    end
+
+    return Asset:lower():match("%.png$") ~= nil
 end
 
 local function GetImageAssetId(Asset)
-    if type(Asset) ~= "string" or IsAlreadyPng(Asset) then
+    if type(Asset) ~= "string" or IsDirectPng(Asset) or IsLocalPng(Asset) then
         return nil
     end
 
-    return Asset:match("^rbxassetid://(%d+)$")
-        or Asset:match("[?&]id=(%d+)")
-        or Asset:match("[?&]aid=(%d+)")
-        or Asset:match("[?&]assetId=(%d+)")
-        or Asset:match("rbxassetid://(%d+)")
-        or Asset:match("rbxthumb://type=[^&]+&id=(%d+)")
+    local Lower = Asset:lower()
+    return Lower:match("rbxassetid://(%d+)")
+        or Lower:match("[?&]id=(%d+)")
+        or Lower:match("[?&]aid=(%d+)")
+        or Lower:match("[?&]assetid=(%d+)")
 end
 
 local function ReadUInt32(Content, Position)
@@ -115,23 +170,40 @@ local function IsPng(Content)
     return false
 end
 
+local function IsFile(Path)
+    if type(isfile) ~= "function" then
+        return false
+    end
+
+    local Success, Result = pcall(isfile, Path)
+    return Success and Result == true
+end
+
 local function EnsureAssetDirectory()
+    if type(isfolder) ~= "function" or type(makefolder) ~= "function" then
+        return false
+    end
+
     if not isfolder("MPP") then
         makefolder("MPP")
     end
+
     if not isfolder(AssetDirectory) then
         makefolder(AssetDirectory)
     end
+
+    return true
 end
 
 local function RequestContent(Url)
-    local RequestFunction = GetRequest()
+    local RequestFunctions = GetRequestFunctions()
 
-    if RequestFunction then
+    for _, RequestFunction in ipairs(RequestFunctions) do
         local Success, Response = pcall(RequestFunction, {
             Url = Url,
+            URL = Url,
             Method = "GET",
-            Timeout = 12,
+            Timeout = 8,
             FollowRedirects = true,
             Headers = {
                 ["User-Agent"] = "MPP",
@@ -142,10 +214,11 @@ local function RequestContent(Url)
         if Success and type(Response) == "table" then
             local Status = tonumber(Response.StatusCode or Response.Status or 0)
             local Body = Response.Body or Response.body
+            local AcceptedStatus = Status >= 200 and Status < 300
+                or Status == 0 and Response.Success ~= false
+                or Response.Success == true
 
-            if type(Body) == "string"
-                and Body ~= ""
-                and (Status == 0 or Status >= 200 and Status < 300 or Response.Success == true) then
+            if type(Body) == "string" and Body ~= "" and AcceptedStatus then
                 return Body
             end
         elseif Success and type(Response) == "string" and Response ~= "" then
@@ -165,7 +238,7 @@ local function RequestContent(Url)
 end
 
 local function GetThumbnailUrl(AssetId)
-    local Sizes = { "420x420", "250x250", "150x150" }
+    local Sizes = { "420x420", "250x250" }
 
     for _, Size in ipairs(Sizes) do
         local Url = "https://thumbnails.roblox.com/v1/assets?assetIds="
@@ -174,7 +247,7 @@ local function GetThumbnailUrl(AssetId)
             .. Size
             .. "&format=Png&isCircular=false"
 
-        for Attempt = 1, 3 do
+        for Attempt = 1, 2 do
             local Content = RequestContent(Url)
 
             if type(Content) == "string" then
@@ -195,8 +268,8 @@ local function GetThumbnailUrl(AssetId)
                 end
             end
 
-            if Attempt < 3 then
-                task.wait(0.4)
+            if Attempt < 2 then
+                task.wait(0.35)
             end
         end
     end
@@ -205,25 +278,34 @@ local function GetThumbnailUrl(AssetId)
 end
 
 local function DeleteInvalidFile(Path)
-    local DeleteFunction = Environment.delfile
-        or Environment.deletefile
-        or _G.delfile
-        or _G.deletefile
+    local DeleteFunctions = {
+        Environment.delfile,
+        Environment.deletefile,
+        _G.delfile,
+        _G.deletefile
+    }
 
-    if type(DeleteFunction) == "function" then
-        pcall(DeleteFunction, Path)
-    else
+    for _, DeleteFunction in ipairs(DeleteFunctions) do
+        if type(DeleteFunction) == "function" then
+            local Success = pcall(DeleteFunction, Path)
+            if Success then
+                return
+            end
+        end
+    end
+
+    if type(writefile) == "function" then
         pcall(writefile, Path, "")
     end
 end
 
 local function SavePng(Path, Content)
-    if not IsPng(Content) then
+    if not IsPng(Content) or type(writefile) ~= "function" then
         return false
     end
 
     local Success = pcall(writefile, Path, Content)
-    if not Success or not isfile(Path) then
+    if not Success or not IsFile(Path) or type(readfile) ~= "function" then
         return false
     end
 
@@ -237,7 +319,7 @@ local function SavePng(Path, Content)
 end
 
 local function DownloadAsset(AssetId, Path)
-    if isfile(Path) then
+    if IsFile(Path) and type(readfile) == "function" then
         local ReadSuccess, Existing = pcall(readfile, Path)
         if ReadSuccess and IsPng(Existing) then
             return true
@@ -245,33 +327,37 @@ local function DownloadAsset(AssetId, Path)
         DeleteInvalidFile(Path)
     end
 
-    EnsureAssetDirectory()
+    if not EnsureAssetDirectory() then
+        warn("MPP image cache folder could not be created for asset " .. AssetId)
+        return false
+    end
+
+    local DirectUrls = {
+        "https://assetdelivery.roblox.com/v1/asset/?id=" .. AssetId,
+        "https://www.roblox.com/asset-thumbnail/image?assetId="
+            .. AssetId
+            .. "&width=420&height=420&format=png"
+    }
 
     for Attempt = 1, 3 do
         local ThumbnailUrl = GetThumbnailUrl(AssetId)
+
         if ThumbnailUrl then
-            local Content = RequestContent(ThumbnailUrl)
+            local ThumbnailContent = RequestContent(ThumbnailUrl)
+            if SavePng(Path, ThumbnailContent) then
+                return true
+            end
+        end
+
+        for _, Url in ipairs(DirectUrls) do
+            local Content = RequestContent(Url)
             if SavePng(Path, Content) then
                 return true
             end
         end
 
-        local DirectContent = RequestContent("https://assetdelivery.roblox.com/v1/asset/?id=" .. AssetId)
-        if SavePng(Path, DirectContent) then
-            return true
-        end
-
-        local LegacyContent = RequestContent(
-            "https://www.roblox.com/asset-thumbnail/image?assetId="
-                .. AssetId
-                .. "&width=420&height=420&format=png"
-        )
-        if SavePng(Path, LegacyContent) then
-            return true
-        end
-
         if Attempt < 3 then
-            task.wait(0.6)
+            task.wait(0.45 * Attempt)
         end
     end
 
@@ -279,14 +365,41 @@ local function DownloadAsset(AssetId, Path)
     return false
 end
 
+local function LoadLocalPng(Path)
+    if LoadedLocalAssets[Path] then
+        return LoadedLocalAssets[Path]
+    end
+
+    if not IsFile(Path) then
+        return nil
+    end
+
+    local AssetFunctions = GetAssetFunctions()
+
+    for _, AssetFunction in ipairs(AssetFunctions) do
+        local Success, CustomAsset = pcall(AssetFunction, Path)
+        if Success and type(CustomAsset) == "string" and CustomAsset ~= "" then
+            LoadedLocalAssets[Path] = CustomAsset
+            return CustomAsset
+        end
+    end
+
+    warn("MPP could not convert local PNG file " .. Path .. " into a Roblox asset")
+    return nil
+end
+
 local function LoadAsset(AssetId)
-    local AssetFunction = GetAssetFunction()
-    if not AssetFunction then
+    local AssetFunctions = GetAssetFunctions()
+    if #AssetFunctions == 0 then
         return nil
     end
 
     local Path = AssetDirectory .. "/" .. AssetId .. ".png"
     if not DownloadAsset(AssetId, Path) then
+        return nil
+    end
+
+    if type(readfile) ~= "function" then
         return nil
     end
 
@@ -296,9 +409,11 @@ local function LoadAsset(AssetId)
         return nil
     end
 
-    local Success, CustomAsset = pcall(AssetFunction, Path)
-    if Success and type(CustomAsset) == "string" and CustomAsset ~= "" then
-        return CustomAsset
+    for _, AssetFunction in ipairs(AssetFunctions) do
+        local Success, CustomAsset = pcall(AssetFunction, Path)
+        if Success and type(CustomAsset) == "string" and CustomAsset ~= "" then
+            return CustomAsset
+        end
     end
 
     warn("MPP could not load local PNG image asset " .. AssetId)
@@ -306,15 +421,11 @@ local function LoadAsset(AssetId)
 end
 
 local function StartWorker()
-    if WorkerRunning then
-        return
-    end
+    while ActiveWorkers < MaxWorkers and #AssetQueue > 0 do
+        local AssetId = table.remove(AssetQueue, 1)
+        ActiveWorkers = ActiveWorkers + 1
 
-    WorkerRunning = true
-
-    task.spawn(function()
-        while #AssetQueue > 0 do
-            local AssetId = table.remove(AssetQueue, 1)
+        task.spawn(function()
             local Success, Result = pcall(LoadAsset, AssetId)
 
             if Success and type(Result) == "string" and Result ~= "" then
@@ -336,15 +447,10 @@ local function StartWorker()
                 end
             end
 
-            task.wait()
-        end
-
-        WorkerRunning = false
-
-        if #AssetQueue > 0 then
+            ActiveWorkers = math.max(0, ActiveWorkers - 1)
             StartWorker()
-        end
-    end)
+        end)
+    end
 end
 
 local function QueueAsset(AssetId, Callback)
@@ -374,27 +480,43 @@ function AssetLoader:Bind(Target, Property, Asset)
         return
     end
 
-    if type(Asset) ~= "string" or IsAlreadyPng(Asset) then
-        BoundProperties[Target] = BoundProperties[Target] or {}
-        BoundProperties[Target][Property] = nil
+    BoundProperties[Target] = BoundProperties[Target] or {}
+    local TargetBindings = BoundProperties[Target]
+
+    if type(Asset) ~= "string" then
+        TargetBindings[Property] = nil
         pcall(function()
             Target[Property] = Asset
+        end)
+        return
+    end
+
+    if IsDirectPng(Asset) or Asset:lower():match("^rbxasset://") or Asset:lower():match("^rbxgameasset://") then
+        TargetBindings[Property] = nil
+        pcall(function()
+            Target[Property] = Asset
+        end)
+        return
+    end
+
+    if IsLocalPng(Asset) then
+        TargetBindings[Property] = Asset
+        local CustomAsset = LoadLocalPng(Asset)
+        pcall(function()
+            Target[Property] = CustomAsset or Asset
         end)
         return
     end
 
     local AssetId = GetImageAssetId(Asset)
     if not AssetId then
-        BoundProperties[Target] = BoundProperties[Target] or {}
-        BoundProperties[Target][Property] = nil
+        TargetBindings[Property] = nil
         pcall(function()
             Target[Property] = Asset
         end)
         return
     end
 
-    BoundProperties[Target] = BoundProperties[Target] or {}
-    local TargetBindings = BoundProperties[Target]
     local CurrentBinding = TargetBindings[Property]
     local Loaded = LoadedAssets[AssetId]
 
@@ -440,11 +562,27 @@ function AssetLoader:Bind(Target, Property, Asset)
 end
 
 function AssetLoader:Get(Asset, Callback)
-    if type(Asset) ~= "string" or IsAlreadyPng(Asset) then
+    if type(Asset) ~= "string" then
         if Callback then
             task.spawn(Callback, Asset)
         end
         return Asset
+    end
+
+    if IsDirectPng(Asset) or Asset:lower():match("^rbxasset://") or Asset:lower():match("^rbxgameasset://") then
+        if Callback then
+            task.spawn(Callback, Asset)
+        end
+        return Asset
+    end
+
+    if IsLocalPng(Asset) then
+        local CustomAsset = LoadLocalPng(Asset)
+        local Result = CustomAsset or Asset
+        if Callback then
+            task.spawn(Callback, Result)
+        end
+        return Result
     end
 
     local AssetId = GetImageAssetId(Asset)
@@ -462,7 +600,7 @@ function AssetLoader:Get(Asset, Callback)
         return LoadedAssets[AssetId]
     end
 
-    if GetAssetFunction() then
+    if #GetAssetFunctions() > 0 then
         QueueAsset(AssetId, Callback)
     elseif Callback then
         task.spawn(Callback, nil)
@@ -475,6 +613,7 @@ local function ApplyObject(Self, Object)
     if WatchedObjects[Object] then
         return
     end
+
     WatchedObjects[Object] = true
 
     for _, Property in ipairs(ImageProperties) do
@@ -491,6 +630,7 @@ local function ApplyObject(Self, Object)
                 local ReadSuccess, Latest = pcall(function()
                     return Object[Property]
                 end)
+
                 if ReadSuccess then
                     Self:Bind(Object, Property, Latest)
                 end
@@ -500,11 +640,11 @@ local function ApplyObject(Self, Object)
 end
 
 function AssetLoader:Apply(Target)
-    if WatchedRoots[Target] then
+    if typeof(Target) ~= "Instance" or WatchedRoots[Target] then
         return
     end
-    WatchedRoots[Target] = true
 
+    WatchedRoots[Target] = true
     ApplyObject(self, Target)
 
     for _, Descendant in ipairs(Target:GetDescendants()) do
