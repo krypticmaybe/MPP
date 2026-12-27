@@ -1,4 +1,5 @@
 local MidiPlayer = script:FindFirstAncestor("MidiPlayer")
+local AssetLoader = require(MidiPlayer.AssetLoader)
 local Song = require(MidiPlayer.Song)
 local Sidebar = require(MidiPlayer.Components.Sidebar)
 
@@ -12,7 +13,7 @@ local Workspace = game:GetService("Workspace")
 
 local MidiDirectory = "MPP/Midi"
 local SheetDirectory = "MPP/SheetHistory"
-local BackTexture = "rbxassetid://111290129018455"
+local BackTexture = AssetLoader:Get("rbxassetid://111290129018455")
 local TypingSoundId = "rbxassetid://115037290162561"
 local SpriteFrameSize = 128
 local White = Color3.fromRGB(245, 245, 245)
@@ -24,7 +25,7 @@ local MutedColor = Color3.fromRGB(166, 166, 166)
 
 local Animations = {
     Idle = {
-        TextureId = "rbxassetid://109881989073385",
+        TextureId = AssetLoader:Get("rbxassetid://109881989073385"),
         Columns = 16,
         Rows = 1,
         FrameCount = 16,
@@ -32,7 +33,7 @@ local Animations = {
         Loop = true
     },
     Typing = {
-        TextureId = "rbxassetid://94936584883331",
+        TextureId = AssetLoader:Get("rbxassetid://94936584883331"),
         Columns = 13,
         Rows = 13,
         FrameCount = 159,
@@ -41,7 +42,7 @@ local Animations = {
         Loop = true
     },
     HeadPat = {
-        TextureId = "rbxassetid://15177906857",
+        TextureId = AssetLoader:Get("rbxassetid://15177906857"),
         Columns = 5,
         Rows = 10,
         FrameCount = 49,
