@@ -6,6 +6,9 @@ local FastTween = require(MidiPlayer.FastTween)
 local Sidebar = {}
 local Elements = {}
 local FavoriteButtons = {}
+local FavoriteAnimationTokens = {}
+local FavoriteSpriteSheet = "rbxassetid://122318937057915"
+local NonFavoriteImage = "rbxassetid://71023809654860"
 local TweenSettings = { 0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out }
 local MidiDirectory = "MPP/Midi"
 local FavoritesPath = "MPP/favorites.json"
@@ -80,6 +83,46 @@ local function GetDisplayName(FilePath)
     return FileName
 end
 
+local function SetFavoriteAppearance(FilePath, FavoriteButton)
+    local FavoriteSprite = FavoriteButton:FindFirstChild("FavoriteSprite")
+    if not FavoriteSprite then
+        return
+    end
+
+    if Favorites[FilePath] then
+        FavoriteButton.ImageTransparency = 1
+        FavoriteSprite.Visible = true
+
+        if FavoriteAnimationTokens[FilePath] then
+            return
+        end
+
+        local AnimationToken = {}
+        FavoriteAnimationTokens[FilePath] = AnimationToken
+
+        task.spawn(function()
+            local SpriteIndex = 0
+
+            while FavoriteAnimationTokens[FilePath] == AnimationToken
+                and FavoriteButton.Parent
+                and Favorites[FilePath] do
+                local Column = SpriteIndex % 4
+                local Row = math.floor(SpriteIndex / 4)
+
+                FavoriteSprite.Position = UDim2.fromScale(-Column, -Row)
+                SpriteIndex = (SpriteIndex + 1) % 16
+
+                task.wait(1 / 12)
+            end
+        end)
+    else
+        FavoriteAnimationTokens[FilePath] = nil
+        FavoriteSprite.Visible = false
+        FavoriteButton.Image = NonFavoriteImage
+        FavoriteButton.ImageTransparency = 0
+    end
+end
+
 local function GetFiles()
     if type(listfiles) ~= "function" then
         return {}
@@ -124,24 +167,39 @@ function Sidebar:CreateElement(FilePath)
         Title.TextTruncate = Enum.TextTruncate.AtEnd
     end
 
-    local FavoriteButton = Instance.new("TextButton")
+    local FavoriteButton = Instance.new("ImageButton")
     FavoriteButton.Name = "Favorite"
-    FavoriteButton.AnchorPoint = Vector2.new(1, 0)
-    FavoriteButton.Position = UDim2.new(1, -2, 0, 0)
-    FavoriteButton.Size = UDim2.new(0, 28, 1, 0)
+    FavoriteButton.AnchorPoint = Vector2.new(1, 0.5)
+    FavoriteButton.Position = UDim2.new(1, -2, 0.5, 0)
+    FavoriteButton.Size = UDim2.fromOffset(24, 24)
     FavoriteButton.BackgroundTransparency = 1
     FavoriteButton.BorderSizePixel = 0
     FavoriteButton.AutoButtonColor = false
-    FavoriteButton.Font = Enum.Font.Gotham
-    FavoriteButton.Text = Favorites[FilePath] and "❤︎⁠" or "♡"
-    FavoriteButton.TextColor3 = Color3.new(1, 1, 1)
-    FavoriteButton.TextSize = 22
-    FavoriteButton.TextStrokeTransparency = 1
+    FavoriteButton.Image = NonFavoriteImage
+    FavoriteButton.ImageColor3 = Color3.new(1, 1, 1)
+    FavoriteButton.ScaleType = Enum.ScaleType.Fit
+    FavoriteButton.ClipsDescendants = true
     FavoriteButton.ZIndex = math.max(Element.ZIndex, Title and Title.ZIndex or Element.ZIndex) + 2
     FavoriteButton.Active = true
     FavoriteButton.Selectable = false
     FavoriteButton.Parent = Element
+
+    local FavoriteSprite = Instance.new("ImageLabel")
+    FavoriteSprite.Name = "FavoriteSprite"
+    FavoriteSprite.BackgroundTransparency = 1
+    FavoriteSprite.BorderSizePixel = 0
+    FavoriteSprite.Image = FavoriteSpriteSheet
+    FavoriteSprite.ImageColor3 = Color3.new(1, 1, 1)
+    FavoriteSprite.ScaleType = Enum.ScaleType.Stretch
+    FavoriteSprite.Size = UDim2.fromScale(4, 4)
+    FavoriteSprite.Position = UDim2.fromScale(0, 0)
+    FavoriteSprite.Visible = false
+    FavoriteSprite.Active = false
+    FavoriteSprite.ZIndex = FavoriteButton.ZIndex + 1
+    FavoriteSprite.Parent = FavoriteButton
+
     FavoriteButtons[FilePath] = FavoriteButton
+    SetFavoriteAppearance(FilePath, FavoriteButton)
 
     Elements[FilePath] = Element
     local CurrentSong = Controller.CurrentSong
@@ -181,7 +239,7 @@ function Sidebar:CreateElement(FilePath)
         else
             Favorites[FilePath] = true
         end
-        FavoriteButton.Text = Favorites[FilePath] and "♥" or "♡"
+        SetFavoriteAppearance(FilePath, FavoriteButton)
         SaveFavorites()
         self:Update()
     end)
@@ -287,6 +345,7 @@ function Sidebar:Update()
         if not Existing[FilePath] or not Element.Parent then
             Elements[FilePath] = nil
             FavoriteButtons[FilePath] = nil
+            FavoriteAnimationTokens[FilePath] = nil
             Element:Destroy()
         end
     end
@@ -300,7 +359,7 @@ function Sidebar:Update()
             Element.LayoutOrder = Index
             local FavoriteButton = FavoriteButtons[FilePath]
             if FavoriteButton then
-                FavoriteButton.Text = Favorites[FilePath] and "♥" or "♡"
+                SetFavoriteAppearance(FilePath, FavoriteButton)
             end
         end
     end
