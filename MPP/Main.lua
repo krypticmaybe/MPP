@@ -1,6 +1,6 @@
 -- mvp
 
-local Version = "1.4.52"
+local Version = "1.4.53"
 local Root = "MPP"
 local PackageRoot = Root .. "/MidiPlayer"
 local MarkerPath = Root .. "/.version"
@@ -240,7 +240,7 @@ end
 
 local AssetPath = "MPP/MidiPlayer/src/Assets/ScreenGui.rbxm"
 local EncodedAssetPath = AssetPath .. ".base64"
-if not isfile(AssetPath) then
+if ForceUpdate or not isfile(AssetPath) then
     writefile(AssetPath, DecodeBase64(readfile(EncodedAssetPath)))
 end
 
