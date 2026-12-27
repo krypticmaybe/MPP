@@ -13,7 +13,7 @@ local Workspace = game:GetService("Workspace")
 
 local MidiDirectory = "MPP/Midi"
 local SheetDirectory = "MPP/SheetHistory"
-local BackTexture = AssetLoader:Get("rbxassetid://111290129018455")
+local BackTexture = "rbxassetid://111290129018455"
 local TypingSoundId = "rbxassetid://115037290162561"
 local SpriteFrameSize = 128
 local White = Color3.fromRGB(245, 245, 245)
@@ -25,7 +25,7 @@ local MutedColor = Color3.fromRGB(166, 166, 166)
 
 local Animations = {
     Idle = {
-        TextureId = AssetLoader:Get("rbxassetid://109881989073385"),
+        TextureId = "rbxassetid://109881989073385",
         Columns = 16,
         Rows = 1,
         FrameCount = 16,
@@ -33,7 +33,7 @@ local Animations = {
         Loop = true
     },
     Typing = {
-        TextureId = AssetLoader:Get("rbxassetid://94936584883331"),
+        TextureId = "rbxassetid://94936584883331",
         Columns = 13,
         Rows = 13,
         FrameCount = 159,
@@ -42,7 +42,7 @@ local Animations = {
         Loop = true
     },
     HeadPat = {
-        TextureId = AssetLoader:Get("rbxassetid://15177906857"),
+        TextureId = "rbxassetid://15177906857",
         Columns = 5,
         Rows = 10,
         FrameCount = 49,
@@ -711,6 +711,8 @@ function SheetStudio:_CreateOverlay()
         ZIndex = 203
     }, Header)
 
+    AssetLoader:Bind(BackButton, "Image", BackTexture)
+
     local Title = MakeLabel(Header, "Turn MIDI into Sheet", UDim2.fromOffset(43, 0), UDim2.new(1, -86, 1, 0), 13)
     Title.Font = Enum.Font.GothamMedium
     Title.ZIndex = 203
@@ -1073,7 +1075,7 @@ function SheetStudio:_SetAnimation(State)
         return
     end
 
-    Sprite.Image = Animation.TextureId
+    AssetLoader:Bind(Sprite, "Image", Animation.TextureId)
     Sprite.Size = UDim2.fromOffset(SpriteFrameSize * Animation.Columns, SpriteFrameSize * Animation.Rows)
     Sprite.Position = UDim2.fromOffset(0, 0)
 
