@@ -55,21 +55,63 @@ local function GetAssetFunction()
     return nil
 end
 
+local function IsAlreadyPng(Asset)
+    return type(Asset) == "string" and Asset:lower():match("%.png[%?#]?$") ~= nil
+end
+
 local function GetImageAssetId(Asset)
-    if type(Asset) ~= "string" then
+    if type(Asset) ~= "string" or IsAlreadyPng(Asset) then
         return nil
     end
 
     return Asset:match("^rbxassetid://(%d+)$")
         or Asset:match("[?&]id=(%d+)")
         or Asset:match("[?&]aid=(%d+)")
+        or Asset:match("[?&]assetId=(%d+)")
         or Asset:match("rbxassetid://(%d+)")
+        or Asset:match("rbxthumb://type=[^&]+&id=(%d+)")
+end
+
+local function ReadUInt32(Content, Position)
+    local A, B, C, D = Content:byte(Position, Position + 3)
+    if not D then
+        return nil
+    end
+    return ((A * 256 + B) * 256 + C) * 256 + D
 end
 
 local function IsPng(Content)
-    return type(Content) == "string"
-        and #Content > 24
-        and Content:sub(1, 8) == PngSignature
+    if type(Content) ~= "string" or #Content < 45 or Content:sub(1, 8) ~= PngSignature then
+        return false
+    end
+
+    local Position = 9
+    local HasHeader = false
+    local HasData = false
+
+    while Position + 11 <= #Content do
+        local Length = ReadUInt32(Content, Position)
+        local ChunkType = Content:sub(Position + 4, Position + 7)
+
+        if not Length or Length > #Content - Position - 11 then
+            return false
+        end
+
+        if ChunkType == "IHDR" then
+            if Position ~= 9 or Length ~= 13 then
+                return false
+            end
+            HasHeader = true
+        elseif ChunkType == "IDAT" then
+            HasData = true
+        elseif ChunkType == "IEND" then
+            return Length == 0 and HasHeader and HasData
+        end
+
+        Position = Position + Length + 12
+    end
+
+    return false
 end
 
 local function EnsureAssetDirectory()
@@ -88,6 +130,8 @@ local function RequestContent(Url)
         local Success, Response = pcall(RequestFunction, {
             Url = Url,
             Method = "GET",
+            Timeout = 12,
+            FollowRedirects = true,
             Headers = {
                 ["User-Agent"] = "MPP",
                 ["Cache-Control"] = "no-cache"
@@ -97,7 +141,10 @@ local function RequestContent(Url)
         if Success and type(Response) == "table" then
             local Status = tonumber(Response.StatusCode or Response.Status or 0)
             local Body = Response.Body or Response.body
-            if type(Body) == "string" and Body ~= "" and (Status == 0 or Status >= 200 and Status < 300 or Response.Success == true) then
+
+            if type(Body) == "string"
+                and Body ~= ""
+                and (Status == 0 or Status >= 200 and Status < 300 or Response.Success == true) then
                 return Body
             end
         elseif Success and type(Response) == "string" and Response ~= "" then
@@ -117,33 +164,39 @@ local function RequestContent(Url)
 end
 
 local function GetThumbnailUrl(AssetId)
-    local Url = "https://thumbnails.roblox.com/v1/assets?assetIds="
-        .. AssetId
-        .. "&returnPolicy=PlaceHolder&size=420x420&format=Png&isCircular=false"
+    local Sizes = { "420x420", "250x250", "150x150" }
 
-    for Attempt = 1, 4 do
-        local Content = RequestContent(Url)
+    for _, Size in ipairs(Sizes) do
+        local Url = "https://thumbnails.roblox.com/v1/assets?assetIds="
+            .. AssetId
+            .. "&size="
+            .. Size
+            .. "&format=Png&isCircular=false"
 
-        if type(Content) == "string" then
-            local Success, Data = pcall(function()
-                return HttpService:JSONDecode(Content)
-            end)
+        for Attempt = 1, 3 do
+            local Content = RequestContent(Url)
 
-            if Success and type(Data) == "table" and type(Data.data) == "table" then
-                for _, Entry in ipairs(Data.data) do
-                    if type(Entry) == "table"
-                        and tonumber(Entry.targetId) == tonumber(AssetId)
-                        and Entry.state == "Completed"
-                        and type(Entry.imageUrl) == "string"
-                        and Entry.imageUrl ~= "" then
-                        return Entry.imageUrl
+            if type(Content) == "string" then
+                local Success, Data = pcall(function()
+                    return HttpService:JSONDecode(Content)
+                end)
+
+                if Success and type(Data) == "table" and type(Data.data) == "table" then
+                    for _, Entry in ipairs(Data.data) do
+                        if type(Entry) == "table"
+                            and tonumber(Entry.targetId) == tonumber(AssetId)
+                            and Entry.state == "Completed"
+                            and type(Entry.imageUrl) == "string"
+                            and Entry.imageUrl ~= "" then
+                            return Entry.imageUrl
+                        end
                     end
                 end
             end
-        end
 
-        if Attempt < 4 then
-            task.wait(0.5)
+            if Attempt < 3 then
+                task.wait(0.4)
+            end
         end
     end
 
@@ -151,12 +204,35 @@ local function GetThumbnailUrl(AssetId)
 end
 
 local function DeleteInvalidFile(Path)
-    local DeleteFunction = Environment.delfile or Environment.deletefile or _G.delfile or _G.deletefile
+    local DeleteFunction = Environment.delfile
+        or Environment.deletefile
+        or _G.delfile
+        or _G.deletefile
+
     if type(DeleteFunction) == "function" then
         pcall(DeleteFunction, Path)
     else
         pcall(writefile, Path, "")
     end
+end
+
+local function SavePng(Path, Content)
+    if not IsPng(Content) then
+        return false
+    end
+
+    local Success = pcall(writefile, Path, Content)
+    if not Success or not isfile(Path) then
+        return false
+    end
+
+    local ReadSuccess, SavedContent = pcall(readfile, Path)
+    if not ReadSuccess or not IsPng(SavedContent) then
+        DeleteInvalidFile(Path)
+        return false
+    end
+
+    return true
 end
 
 local function DownloadAsset(AssetId, Path)
@@ -174,24 +250,31 @@ local function DownloadAsset(AssetId, Path)
         local ThumbnailUrl = GetThumbnailUrl(AssetId)
         if ThumbnailUrl then
             local Content = RequestContent(ThumbnailUrl)
-            if IsPng(Content) then
-                local Success = pcall(writefile, Path, Content)
-                if Success and isfile(Path) then
-                    local ReadSuccess, SavedContent = pcall(readfile, Path)
-                    if ReadSuccess and IsPng(SavedContent) then
-                        return true
-                    end
-                end
-                DeleteInvalidFile(Path)
+            if SavePng(Path, Content) then
+                return true
             end
         end
 
+        local DirectContent = RequestContent("https://assetdelivery.roblox.com/v1/asset/?id=" .. AssetId)
+        if SavePng(Path, DirectContent) then
+            return true
+        end
+
+        local LegacyContent = RequestContent(
+            "https://www.roblox.com/asset-thumbnail/image?assetId="
+                .. AssetId
+                .. "&width=420&height=420&format=png"
+        )
+        if SavePng(Path, LegacyContent) then
+            return true
+        end
+
         if Attempt < 3 then
-            task.wait(0.5)
+            task.wait(0.6)
         end
     end
 
-    warn("MPP could not retrieve a complete PNG thumbnail for asset " .. AssetId)
+    warn("MPP could not download a valid PNG image for asset " .. AssetId)
     return false
 end
 
@@ -203,6 +286,12 @@ local function LoadAsset(AssetId)
 
     local Path = AssetDirectory .. "/" .. AssetId .. ".png"
     if not DownloadAsset(AssetId, Path) then
+        return nil
+    end
+
+    local ReadSuccess, Content = pcall(readfile, Path)
+    if not ReadSuccess or not IsPng(Content) then
+        DeleteInvalidFile(Path)
         return nil
     end
 
@@ -280,6 +369,10 @@ local function QueueAsset(AssetId, Callback)
 end
 
 function AssetLoader:Get(Asset)
+    if type(Asset) ~= "string" or IsAlreadyPng(Asset) then
+        return Asset
+    end
+
     local AssetId = GetImageAssetId(Asset)
     if not AssetId then
         return Asset
@@ -313,7 +406,7 @@ local function ApplyObject(Self, Object)
             return Object[Property]
         end)
 
-        if not Success or type(Current) ~= "string" then
+        if not Success or type(Current) ~= "string" or IsAlreadyPng(Current) then
             return
         end
 
