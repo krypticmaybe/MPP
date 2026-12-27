@@ -15,6 +15,9 @@ local Favorites = {}
 local SidebarFrame
 local SongTemplate
 local SearchBox
+local SearchActive = false
+local SavedCanvasPosition
+local ScrollRestoreGeneration = 0
 
 local function LoadFavorites()
     Favorites = {}
@@ -200,14 +203,34 @@ function Sidebar:CreateElement(FilePath)
 
     Element.Parent = SidebarFrame.Songs
 end
-function Sidebar:Filter(Query)
+function Sidebar:Filter(Query, ResetScroll)
     Query = tostring(Query or ""):lower()
+    local Songs = SidebarFrame.Songs
+    local IsSearching = Query ~= ""
+    local WasSearching = SearchActive
+    local RestorePosition
+    local RestoreGeneration
+
+    if IsSearching and not SearchActive then
+        SavedCanvasPosition = Songs.CanvasPosition
+        SearchActive = true
+        ScrollRestoreGeneration = ScrollRestoreGeneration + 1
+    elseif not IsSearching and SearchActive then
+        SearchActive = false
+        RestorePosition = SavedCanvasPosition
+        SavedCanvasPosition = nil
+        ScrollRestoreGeneration = ScrollRestoreGeneration + 1
+        RestoreGeneration = ScrollRestoreGeneration
+    elseif IsSearching and ResetScroll then
+        ScrollRestoreGeneration = ScrollRestoreGeneration + 1
+    end
+
     local VisibleCount = 0
 
     for FilePath, Element in pairs(Elements) do
         local FileName = GetFileName(FilePath):lower()
         local DisplayName = tostring(Element.Title.Text or GetDisplayName(FilePath)):lower()
-        local Matches = Query == ""
+        local Matches = not IsSearching
             or FileName:find(Query, 1, true) ~= nil
             or DisplayName:find(Query, 1, true) ~= nil
 
@@ -225,7 +248,23 @@ function Sidebar:Filter(Query)
         end
     end
 
-    SidebarFrame.Songs.CanvasSize = UDim2.fromOffset(0, VisibleCount * 32)
+    Songs.CanvasSize = UDim2.fromOffset(0, VisibleCount * 32)
+
+    if IsSearching and (not WasSearching or ResetScroll) then
+        Songs.CanvasPosition = Vector2.new(Songs.CanvasPosition.X, 0)
+    elseif RestorePosition then
+        task.defer(function()
+            if SearchActive or ScrollRestoreGeneration ~= RestoreGeneration then
+                return
+            end
+
+            local MaximumY = math.max(0, Songs.AbsoluteCanvasSize.Y - Songs.AbsoluteWindowSize.Y)
+            Songs.CanvasPosition = Vector2.new(
+                RestorePosition.X,
+                math.clamp(RestorePosition.Y, 0, MaximumY)
+            )
+        end)
+    end
 end
 
 function Sidebar:Update()
@@ -296,7 +335,7 @@ function Sidebar:Init(Frame)
     SidebarFrame.Visible = true
 
     SearchBox:GetPropertyChangedSignal("Text"):Connect(function()
-        self:Filter(SearchBox.Text)
+        self:Filter(SearchBox.Text, true)
     end)
 
     Controller.FileLoaded:Connect(function(Song)
