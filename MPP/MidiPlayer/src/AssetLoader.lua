@@ -119,24 +119,32 @@ end
 local function GetThumbnailUrl(AssetId)
     local Url = "https://thumbnails.roblox.com/v1/assets?assetIds="
         .. AssetId
-        .. "&returnPolicy=PlaceHolder&size=420x420&format=Png"
-    local Content = RequestContent(Url)
+        .. "&returnPolicy=PlaceHolder&size=420x420&format=Png&isCircular=false"
 
-    if type(Content) ~= "string" then
-        return nil
-    end
+    for Attempt = 1, 4 do
+        local Content = RequestContent(Url)
 
-    local Success, Data = pcall(function()
-        return HttpService:JSONDecode(Content)
-    end)
+        if type(Content) == "string" then
+            local Success, Data = pcall(function()
+                return HttpService:JSONDecode(Content)
+            end)
 
-    if not Success or type(Data) ~= "table" or type(Data.data) ~= "table" then
-        return nil
-    end
+            if Success and type(Data) == "table" and type(Data.data) == "table" then
+                for _, Entry in ipairs(Data.data) do
+                    if type(Entry) == "table"
+                        and tonumber(Entry.targetId) == tonumber(AssetId)
+                        and Entry.state == "Completed"
+                        and type(Entry.imageUrl) == "string"
+                        and Entry.imageUrl ~= "" then
+                        return Entry.imageUrl
+                    end
+                end
+            end
+        end
 
-    local Entry = Data.data[1]
-    if type(Entry) == "table" and type(Entry.imageUrl) == "string" and Entry.imageUrl ~= "" then
-        return Entry.imageUrl
+        if Attempt < 4 then
+            task.wait(0.5)
+        end
     end
 
     return nil
@@ -162,37 +170,29 @@ local function DownloadAsset(AssetId, Path)
 
     EnsureAssetDirectory()
 
-    local ThumbnailUrl = GetThumbnailUrl(AssetId)
-    local Content
+    for Attempt = 1, 3 do
+        local ThumbnailUrl = GetThumbnailUrl(AssetId)
+        if ThumbnailUrl then
+            local Content = RequestContent(ThumbnailUrl)
+            if IsPng(Content) then
+                local Success = pcall(writefile, Path, Content)
+                if Success and isfile(Path) then
+                    local ReadSuccess, SavedContent = pcall(readfile, Path)
+                    if ReadSuccess and IsPng(SavedContent) then
+                        return true
+                    end
+                end
+                DeleteInvalidFile(Path)
+            end
+        end
 
-    if ThumbnailUrl then
-        Content = RequestContent(ThumbnailUrl)
+        if Attempt < 3 then
+            task.wait(0.5)
+        end
     end
 
-    if not IsPng(Content) then
-        local LegacyUrl = "https://www.roblox.com/asset-thumbnail/image?assetId="
-            .. AssetId
-            .. "&width=420&height=420&format=png"
-        Content = RequestContent(LegacyUrl)
-    end
-
-    if not IsPng(Content) then
-        warn("MPP could not retrieve a valid PNG image for asset " .. AssetId)
-        return false
-    end
-
-    local Success = pcall(writefile, Path, Content)
-    if not Success or not isfile(Path) then
-        return false
-    end
-
-    local ReadSuccess, SavedContent = pcall(readfile, Path)
-    if not ReadSuccess or not IsPng(SavedContent) then
-        DeleteInvalidFile(Path)
-        return false
-    end
-
-    return true
+    warn("MPP could not retrieve a complete PNG thumbnail for asset " .. AssetId)
+    return false
 end
 
 local function LoadAsset(AssetId)
