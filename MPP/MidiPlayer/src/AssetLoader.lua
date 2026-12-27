@@ -8,6 +8,7 @@ local WatchedRoots = setmetatable({}, { __mode = "k" })
 local QueuedAssets = {}
 local AssetCallbacks = {}
 local BoundProperties = setmetatable({}, { __mode = "k" })
+local NativeBindings = setmetatable({}, { __mode = "k" })
 local AssetQueue = {}
 local ActiveWorkers = 0
 local MaxWorkers = 4
@@ -477,8 +478,71 @@ local function QueueAsset(AssetId, Callback)
     StartWorker()
 end
 
+function AssetLoader:BindNative(Target, Property, Asset)
+    if typeof(Target) ~= "Instance" or type(Property) ~= "string" then
+        return
+    end
+
+    NativeBindings[Target] = NativeBindings[Target] or {}
+    NativeBindings[Target][Property] = Asset
+    BoundProperties[Target] = BoundProperties[Target] or {}
+    BoundProperties[Target][Property] = nil
+
+    pcall(function()
+        Target[Property] = Asset
+    end)
+
+    task.spawn(function()
+        local ContentProvider = game:GetService("ContentProvider")
+        for Attempt = 1, 3 do
+            local Success = pcall(function()
+                ContentProvider:PreloadAsync({ Target })
+            end)
+
+            local Loaded = false
+            pcall(function()
+                Loaded = Target.IsLoaded
+            end)
+
+            if Success and Loaded then
+                return
+            end
+
+            task.wait(0.5 * Attempt)
+        end
+
+        if not Target.Parent then
+            return
+        end
+
+        local Current = nil
+        pcall(function()
+            Current = Target[Property]
+        end)
+
+        if Current ~= Asset then
+            pcall(function()
+                Target[Property] = Asset
+            end)
+        end
+    end)
+end
+
 function AssetLoader:Bind(Target, Property, Asset)
     if typeof(Target) ~= "Instance" or type(Property) ~= "string" then
+        return
+    end
+
+    local NativeProperties = NativeBindings[Target]
+    if NativeProperties and NativeProperties[Property] then
+        local NativeAsset = NativeProperties[Property]
+        if Asset ~= NativeAsset then
+            NativeProperties[Property] = Asset
+            pcall(function()
+                Target[Property] = Asset
+            end)
+            NativeProperties[Property] = Asset
+        end
         return
     end
 
