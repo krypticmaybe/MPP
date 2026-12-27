@@ -6,15 +6,13 @@ local FastTween = require(MidiPlayer.FastTween)
 local Sidebar = {}
 local Elements = {}
 local FavoriteButtons = {}
-local FavoriteAnimationTokens = {}
-local FavoriteSpriteSheet = "rbxassetid://122318937057915"
+local FavoriteImage = "rbxassetid://121106070017957"
 local NonFavoriteImage = "rbxassetid://71023809654860"
 local TweenSettings = { 0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out }
 local MidiDirectory = "MPP/Midi"
 local FavoritesPath = "MPP/favorites.json"
 local LegacyFavoritesPath = "MIDIV1.4/favorites.json"
 local HttpService = game:GetService("HttpService")
-local ContentProvider = game:GetService("ContentProvider")
 local Favorites = {}
 local SidebarFrame
 local SongTemplate
@@ -85,48 +83,10 @@ local function GetDisplayName(FilePath)
 end
 
 local function SetFavoriteAppearance(FilePath, FavoriteButton)
-    if Favorites[FilePath] then
-        FavoriteButton.Image = FavoriteSpriteSheet
-        FavoriteButton.ImageTransparency = 0
-        FavoriteButton.ImageRectSize = Vector2.new(256, 256)
-
-        if FavoriteAnimationTokens[FilePath] then
-            return
-        end
-
-        local AnimationToken = {}
-        FavoriteAnimationTokens[FilePath] = AnimationToken
-
-        task.spawn(function()
-            pcall(function()
-                ContentProvider:PreloadAsync({ FavoriteButton }, function(AssetId, FetchStatus)
-                    if FetchStatus ~= Enum.AssetFetchStatus.Success then
-                        warn("MPP could not load favourite spritesheet " .. FavoriteSpriteSheet .. ": " .. tostring(FetchStatus))
-                    end
-                end)
-            end)
-
-            local SpriteIndex = 0
-
-            while FavoriteAnimationTokens[FilePath] == AnimationToken
-                and FavoriteButton.Parent
-                and Favorites[FilePath] do
-                local Column = SpriteIndex % 4
-                local Row = math.floor(SpriteIndex / 4)
-
-                FavoriteButton.ImageRectOffset = Vector2.new(Column * 256, Row * 256)
-                SpriteIndex = (SpriteIndex + 1) % 16
-
-                task.wait(1 / 12)
-            end
-        end)
-    else
-        FavoriteAnimationTokens[FilePath] = nil
-        FavoriteButton.Image = NonFavoriteImage
-        FavoriteButton.ImageRectSize = Vector2.zero
-        FavoriteButton.ImageRectOffset = Vector2.zero
-        FavoriteButton.ImageTransparency = 0
-    end
+    FavoriteButton.Image = Favorites[FilePath] and FavoriteImage or NonFavoriteImage
+    FavoriteButton.ImageRectSize = Vector2.zero
+    FavoriteButton.ImageRectOffset = Vector2.zero
+    FavoriteButton.ImageTransparency = 0
 end
 
 
@@ -339,7 +299,6 @@ function Sidebar:Update()
         if not Existing[FilePath] or not Element.Parent then
             Elements[FilePath] = nil
             FavoriteButtons[FilePath] = nil
-            FavoriteAnimationTokens[FilePath] = nil
             Element:Destroy()
         end
     end
