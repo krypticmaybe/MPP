@@ -6,6 +6,7 @@ local WatchedObjects = setmetatable({}, { __mode = "k" })
 local WatchedRoots = setmetatable({}, { __mode = "k" })
 local QueuedAssets = {}
 local AssetCallbacks = {}
+local BoundProperties = setmetatable({}, { __mode = "k" })
 local AssetQueue = {}
 local WorkerRunning = false
 local HttpService = game:GetService("HttpService")
@@ -368,22 +369,103 @@ local function QueueAsset(AssetId, Callback)
     StartWorker()
 end
 
-function AssetLoader:Get(Asset)
+function AssetLoader:Bind(Target, Property, Asset)
+    if typeof(Target) ~= "Instance" or type(Property) ~= "string" then
+        return
+    end
+
     if type(Asset) ~= "string" or IsAlreadyPng(Asset) then
+        BoundProperties[Target] = BoundProperties[Target] or {}
+        BoundProperties[Target][Property] = nil
+        pcall(function()
+            Target[Property] = Asset
+        end)
+        return
+    end
+
+    local AssetId = GetImageAssetId(Asset)
+    if not AssetId then
+        BoundProperties[Target] = BoundProperties[Target] or {}
+        BoundProperties[Target][Property] = nil
+        pcall(function()
+            Target[Property] = Asset
+        end)
+        return
+    end
+
+    BoundProperties[Target] = BoundProperties[Target] or {}
+    local TargetBindings = BoundProperties[Target]
+    local CurrentBinding = TargetBindings[Property]
+    local Loaded = LoadedAssets[AssetId]
+
+    if Loaded then
+        TargetBindings[Property] = AssetId
+        pcall(function()
+            Target[Property] = Loaded
+        end)
+        return
+    end
+
+    if CurrentBinding == AssetId and QueuedAssets[AssetId] then
+        return
+    end
+
+    TargetBindings[Property] = AssetId
+    pcall(function()
+        Target[Property] = Asset
+    end)
+
+    QueueAsset(AssetId, function(CustomAsset)
+        if not CustomAsset then
+            return
+        end
+
+        local Bindings = BoundProperties[Target]
+        if not Bindings or Bindings[Property] ~= AssetId then
+            return
+        end
+
+        local Success, Current = pcall(function()
+            return Target[Property]
+        end)
+
+        if not Success or GetImageAssetId(Current) ~= AssetId then
+            return
+        end
+
+        pcall(function()
+            Target[Property] = CustomAsset
+        end)
+    end)
+end
+
+function AssetLoader:Get(Asset, Callback)
+    if type(Asset) ~= "string" or IsAlreadyPng(Asset) then
+        if Callback then
+            task.spawn(Callback, Asset)
+        end
         return Asset
     end
 
     local AssetId = GetImageAssetId(Asset)
     if not AssetId then
+        if Callback then
+            task.spawn(Callback, Asset)
+        end
         return Asset
     end
 
     if LoadedAssets[AssetId] then
+        if Callback then
+            task.spawn(Callback, LoadedAssets[AssetId])
+        end
         return LoadedAssets[AssetId]
     end
 
     if GetAssetFunction() then
-        QueueAsset(AssetId)
+        QueueAsset(AssetId, Callback)
+    elseif Callback then
+        task.spawn(Callback, nil)
     end
 
     return Asset
@@ -395,62 +477,23 @@ local function ApplyObject(Self, Object)
     end
     WatchedObjects[Object] = true
 
-    local Applying = {}
-
-    local function ApplyProperty(Property)
-        if Applying[Property] then
-            return
-        end
-
+    for _, Property in ipairs(ImageProperties) do
         local Success, Current = pcall(function()
             return Object[Property]
         end)
 
-        if not Success or type(Current) ~= "string" or IsAlreadyPng(Current) then
-            return
+        if Success and type(Current) == "string" then
+            Self:Bind(Object, Property, Current)
         end
 
-        local AssetId = GetImageAssetId(Current)
-        if not AssetId then
-            return
-        end
-
-        local Loaded = LoadedAssets[AssetId]
-        if Loaded then
-            Applying[Property] = true
-            pcall(function()
-                Object[Property] = Loaded
-            end)
-            Applying[Property] = nil
-            return
-        end
-
-        QueueAsset(AssetId, function(CustomAsset)
-            if not CustomAsset then
-                return
-            end
-
-            local ReadSuccess, Latest = pcall(function()
-                return Object[Property]
-            end)
-
-            if not ReadSuccess or GetImageAssetId(Latest) ~= AssetId then
-                return
-            end
-
-            Applying[Property] = true
-            pcall(function()
-                Object[Property] = CustomAsset
-            end)
-            Applying[Property] = nil
-        end)
-    end
-
-    for _, Property in ipairs(ImageProperties) do
-        ApplyProperty(Property)
         pcall(function()
             Object:GetPropertyChangedSignal(Property):Connect(function()
-                ApplyProperty(Property)
+                local ReadSuccess, Latest = pcall(function()
+                    return Object[Property]
+                end)
+                if ReadSuccess then
+                    Self:Bind(Object, Property, Latest)
+                end
             end)
         end)
     end
