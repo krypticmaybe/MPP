@@ -84,14 +84,15 @@ local function GetDisplayName(FilePath)
 end
 
 local function SetFavoriteAppearance(FilePath, FavoriteButton)
-    local FavoriteSprite = FavoriteButton:FindFirstChild("FavoriteSprite")
-    if not FavoriteSprite then
+    local FavoriteViewport = FavoriteButton:FindFirstChild("FavoriteViewport")
+    local FavoriteSprite = FavoriteViewport and FavoriteViewport:FindFirstChild("FavoriteSprite")
+    if not FavoriteViewport or not FavoriteSprite then
         return
     end
 
     if Favorites[FilePath] then
         FavoriteButton.ImageTransparency = 1
-        FavoriteSprite.Visible = true
+        FavoriteViewport.Visible = true
 
         if FavoriteAnimationTokens[FilePath] then
             return
@@ -109,7 +110,7 @@ local function SetFavoriteAppearance(FilePath, FavoriteButton)
                 local Column = SpriteIndex % 4
                 local Row = math.floor(SpriteIndex / 4)
 
-                FavoriteSprite.Position = UDim2.fromScale(-Column, -Row)
+                FavoriteSprite.Position = UDim2.new(-Column, 0, -Row, 0)
                 SpriteIndex = (SpriteIndex + 1) % 16
 
                 task.wait(1 / 12)
@@ -117,11 +118,12 @@ local function SetFavoriteAppearance(FilePath, FavoriteButton)
         end)
     else
         FavoriteAnimationTokens[FilePath] = nil
-        FavoriteSprite.Visible = false
+        FavoriteViewport.Visible = false
         FavoriteButton.Image = NonFavoriteImage
         FavoriteButton.ImageTransparency = 0
     end
 end
+
 
 local function GetFiles()
     if type(listfiles) ~= "function" then
@@ -178,11 +180,22 @@ function Sidebar:CreateElement(FilePath)
     FavoriteButton.Image = NonFavoriteImage
     FavoriteButton.ImageColor3 = Color3.new(1, 1, 1)
     FavoriteButton.ScaleType = Enum.ScaleType.Fit
-    FavoriteButton.ClipsDescendants = true
     FavoriteButton.ZIndex = math.max(Element.ZIndex, Title and Title.ZIndex or Element.ZIndex) + 2
     FavoriteButton.Active = true
     FavoriteButton.Selectable = false
     FavoriteButton.Parent = Element
+
+    local FavoriteViewport = Instance.new("Frame")
+    FavoriteViewport.Name = "FavoriteViewport"
+    FavoriteViewport.BackgroundTransparency = 1
+    FavoriteViewport.BorderSizePixel = 0
+    FavoriteViewport.ClipsDescendants = true
+    FavoriteViewport.Size = UDim2.fromScale(1, 1)
+    FavoriteViewport.Position = UDim2.fromScale(0, 0)
+    FavoriteViewport.Visible = false
+    FavoriteViewport.Active = false
+    FavoriteViewport.ZIndex = FavoriteButton.ZIndex + 1
+    FavoriteViewport.Parent = FavoriteButton
 
     local FavoriteSprite = Instance.new("ImageLabel")
     FavoriteSprite.Name = "FavoriteSprite"
@@ -193,10 +206,10 @@ function Sidebar:CreateElement(FilePath)
     FavoriteSprite.ScaleType = Enum.ScaleType.Stretch
     FavoriteSprite.Size = UDim2.fromScale(4, 4)
     FavoriteSprite.Position = UDim2.fromScale(0, 0)
-    FavoriteSprite.Visible = false
+    FavoriteSprite.Visible = true
     FavoriteSprite.Active = false
-    FavoriteSprite.ZIndex = FavoriteButton.ZIndex + 1
-    FavoriteSprite.Parent = FavoriteButton
+    FavoriteSprite.ZIndex = FavoriteViewport.ZIndex + 1
+    FavoriteSprite.Parent = FavoriteViewport
 
     FavoriteButtons[FilePath] = FavoriteButton
     SetFavoriteAppearance(FilePath, FavoriteButton)
