@@ -148,7 +148,12 @@ function Controller:Init(Frame)
 
     local SongIcon = Controls:FindFirstChild("DIcon", true)
     if SongIcon then
-        AssetLoader:BindNative(SongIcon, "Image", "rbxassetid://5915498345")
+        AssetLoader:BindNative(
+            SongIcon,
+            "Image",
+            "rbxassetid://5915498345",
+            "rbxthumb://type=Asset&id=5915498345&w=420&h=420"
+        )
         SongIcon.ImageTransparency = 0
     end
 
