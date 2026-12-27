@@ -230,6 +230,24 @@ function Sidebar:CreateElement(FilePath)
         PinIcon.Selectable = false
         PinIcons[FilePath] = PinIcon
         SetPinAppearance(PinIcon)
+
+        local function TogglePin()
+            RainingTacosPinned = not RainingTacosPinned
+            SavePinState()
+            SetPinAppearance(PinIcon)
+            self:Update()
+        end
+
+        if PinIcon:IsA("GuiButton") then
+            PinIcon.Activated:Connect(TogglePin)
+        else
+            PinIcon.InputBegan:Connect(function(Input)
+                local InputType = Input.UserInputType
+                if InputType == Enum.UserInputType.MouseButton1 or InputType == Enum.UserInputType.Touch then
+                    TogglePin()
+                end
+            end)
+        end
     end
 
     Elements[FilePath] = Element
@@ -262,11 +280,7 @@ function Sidebar:CreateElement(FilePath)
             and PressPosition.X <= PinPosition.X + PinSize.X
             and PressPosition.Y >= PinPosition.Y
             and PressPosition.Y <= PinPosition.Y + PinSize.Y
-        if OnPin and FilePath == RainingTacosPath then
-            RainingTacosPinned = not RainingTacosPinned
-            SavePinState()
-            SetPinAppearance(PinIcon)
-            self:Update()
+        if OnPin then
             return
         end
 
