@@ -14,6 +14,7 @@ local MidiDirectory = "MPP/Midi"
 local FavoritesPath = "MPP/favorites.json"
 local LegacyFavoritesPath = "MIDIV1.4/favorites.json"
 local HttpService = game:GetService("HttpService")
+local ContentProvider = game:GetService("ContentProvider")
 local Favorites = {}
 local SidebarFrame
 local SongTemplate
@@ -92,6 +93,8 @@ local function SetFavoriteAppearance(FilePath, FavoriteButton)
 
     if Favorites[FilePath] then
         FavoriteButton.ImageTransparency = 1
+        FavoriteSprite.Image = FavoriteSpriteSheet
+        FavoriteSprite.ImageTransparency = 0
         FavoriteViewport.Visible = true
 
         if FavoriteAnimationTokens[FilePath] then
@@ -102,6 +105,18 @@ local function SetFavoriteAppearance(FilePath, FavoriteButton)
         FavoriteAnimationTokens[FilePath] = AnimationToken
 
         task.spawn(function()
+            local Loaded = pcall(function()
+                ContentProvider:PreloadAsync({ FavoriteSprite }, function(AssetId, FetchStatus)
+                    if FetchStatus ~= Enum.AssetFetchStatus.Success then
+                        warn("MPP could not load favourite spritesheet " .. FavoriteSpriteSheet .. ": " .. tostring(FetchStatus))
+                    end
+                end)
+            end)
+
+            if not Loaded then
+                warn("MPP could not preload favourite spritesheet " .. FavoriteSpriteSheet)
+            end
+
             local SpriteIndex = 0
 
             while FavoriteAnimationTokens[FilePath] == AnimationToken
