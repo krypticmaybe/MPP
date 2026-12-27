@@ -143,6 +143,10 @@ function Controller:Init(Frame)
     Controls = Main.Controller
 
     self:_StartHandButtons()
+    task.defer(function()
+        RunService.Heartbeat:Wait()
+        self:_PositionHandButtons()
+    end)
     self:_StartScrubber()
     self:_StartSpeedScrubber()
     self:_StartMissScrubber()
@@ -186,6 +190,71 @@ function Controller:_StartPlaybackButton()
         end
         self:Update()
     end)
+end
+
+function Controller:_PositionHandButtons()
+    local RightHand = Controls.RightHand
+    local LeftHand = Controls.LeftHand
+    local MissScrubber = Controls.MissScrubber
+    local Speed = Controls.Speed
+
+    if not RightHand or not LeftHand or not MissScrubber or not Speed then
+        return
+    end
+
+    local HandParent = RightHand.Parent
+    if HandParent ~= LeftHand.Parent or not HandParent:IsA("GuiObject") then
+        return
+    end
+
+    local ParentSize = HandParent.AbsoluteSize
+    local ControlsSize = Controls.AbsoluteSize
+    if ParentSize.X <= 0 or ControlsSize.X <= 0 or ControlsSize.Y <= 0 then
+        return
+    end
+
+    local MissPosition = MissScrubber.AbsolutePosition
+    local MissSize = MissScrubber.AbsoluteSize
+    local SpeedPosition = Speed.AbsolutePosition
+    local HandSize = 24
+    local HandGap = 2
+    local GroupWidth = HandSize * 2 + HandGap
+    local SliderGap = 6
+    local AvailableWidth = SpeedPosition.X - MissPosition.X
+    local NewSliderWidth = math.max(32, AvailableWidth - GroupWidth - SliderGap)
+
+    MissScrubber.Size = UDim2.new(
+        NewSliderWidth / MissScrubber.Parent.AbsoluteSize.X,
+        0,
+        MissScrubber.Size.Y.Scale,
+        MissScrubber.Size.Y.Offset
+    )
+
+    local GroupX = MissPosition.X + NewSliderWidth + SliderGap
+    local GroupY = MissPosition.Y + (MissSize.Y - HandSize) / 2
+    local ParentPosition = HandParent.AbsolutePosition
+
+    RightHand.AnchorPoint = Vector2.zero
+    LeftHand.AnchorPoint = Vector2.zero
+    RightHand.Size = UDim2.fromScale(HandSize / ParentSize.X, HandSize / ParentSize.Y)
+    LeftHand.Size = UDim2.fromScale(HandSize / ParentSize.X, HandSize / ParentSize.Y)
+    LeftHand.Position = UDim2.fromScale(
+        (GroupX - ParentPosition.X) / ParentSize.X,
+        (GroupY - ParentPosition.Y) / ParentSize.Y
+    )
+    RightHand.Position = UDim2.fromScale(
+        (GroupX + HandSize + HandGap - ParentPosition.X) / ParentSize.X,
+        (GroupY - ParentPosition.Y) / ParentSize.Y
+    )
+
+    for _, HandButton in ipairs({ LeftHand, RightHand }) do
+        HandButton.BackgroundTransparency = 1
+        HandButton.BorderSizePixel = 0
+        HandButton.AutoButtonColor = false
+        HandButton.ZIndex = math.max(MissScrubber.ZIndex, Controls.Miss.ZIndex) + 1
+    end
+
+    Controls.BackgroundTransparency = 1
 end
 
 function Controller:_StartHandButtons()
