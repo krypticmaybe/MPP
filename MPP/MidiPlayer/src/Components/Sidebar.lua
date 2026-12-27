@@ -206,7 +206,7 @@ function Sidebar:Filter(Query)
 
     for FilePath, Element in pairs(Elements) do
         local FileName = GetFileName(FilePath):lower()
-        local DisplayName = GetDisplayName(FilePath):lower()
+        local DisplayName = tostring(Element.Title.Text or GetDisplayName(FilePath)):lower()
         local Matches = Query == ""
             or FileName:find(Query, 1, true) ~= nil
             or DisplayName:find(Query, 1, true) ~= nil
@@ -285,29 +285,17 @@ function Sidebar:Init(Frame)
     SongTemplate = SidebarFrame.Songs.Song
     SongTemplate.Parent = nil
     SearchBox = SidebarFrame.Search
-
-    local SearchAbsolutePosition = SearchBox.AbsolutePosition
-    local SearchAbsoluteSize = SearchBox.AbsoluteSize
-    local FrameAbsolutePosition = Frame.AbsolutePosition
-    SearchBox.Parent = Frame
-    SearchBox.AnchorPoint = Vector2.zero
-    SearchBox.Position = UDim2.fromOffset(
-        SearchAbsolutePosition.X - FrameAbsolutePosition.X,
-        SearchAbsolutePosition.Y - FrameAbsolutePosition.Y
-    )
-    SearchBox.Size = UDim2.fromOffset(SearchAbsoluteSize.X, SearchAbsoluteSize.Y)
-    SearchBox.ZIndex = 10
+    SearchBox.ZIndex = 5
 
     for _, Descendant in ipairs(SearchBox:GetDescendants()) do
         if Descendant:IsA("GuiObject") then
-            Descendant.ZIndex = 10
+            Descendant.ZIndex = 6
         end
     end
 
-    SidebarFrame.Visible = SearchBox.Text == ""
+    SidebarFrame.Visible = true
 
     SearchBox:GetPropertyChangedSignal("Text"):Connect(function()
-        SidebarFrame.Visible = SearchBox.Text == ""
         self:Filter(SearchBox.Text)
     end)
 
