@@ -224,7 +224,7 @@ function Controller:_PositionHandButtons()
     local HandSize = 18
     local HandGap = 3
     local GroupWidth = HandSize * 2 + HandGap
-    local EdgeGap = 14
+    local EdgeGap = 26
     local GroupX = TargetPosition.X - GroupWidth - EdgeGap
     local GroupY = TargetPosition.Y + (TargetSize.Y - HandSize) / 2
 
