@@ -478,8 +478,8 @@ local function QueueAsset(AssetId, Callback)
     StartWorker()
 end
 
-function AssetLoader:BindNative(Target, Property, Asset)
-    if typeof(Target) ~= "Instance" or type(Property) ~= "string" then
+function AssetLoader:BindNative(Target, Property, Asset, FallbackAsset)
+    if typeof(Target) ~= "Instance" or type(Property) ~= "string" or type(Asset) ~= "string" then
         return
     end
 
@@ -494,7 +494,8 @@ function AssetLoader:BindNative(Target, Property, Asset)
 
     task.spawn(function()
         local ContentProvider = game:GetService("ContentProvider")
-        for Attempt = 1, 3 do
+
+        local function Preload()
             local Success = pcall(function()
                 ContentProvider:PreloadAsync({ Target })
             end)
@@ -504,30 +505,34 @@ function AssetLoader:BindNative(Target, Property, Asset)
                 Loaded = Target.IsLoaded
             end)
 
-            if Success and Loaded then
-                return
-            end
-
-            task.wait(0.5 * Attempt)
+            return Success and Loaded
         end
 
-        if not Target.Parent then
+        for Attempt = 1, 2 do
+            if Preload() then
+                return
+            end
+            task.wait(0.4 * Attempt)
+        end
+
+        if type(FallbackAsset) ~= "string" or FallbackAsset == "" or not Target.Parent then
             return
         end
 
-        local Current = nil
+        NativeBindings[Target][Property] = FallbackAsset
+
         pcall(function()
-            Current = Target[Property]
+            Target[Property] = FallbackAsset
         end)
 
-        if Current ~= Asset then
-            pcall(function()
-                Target[Property] = Asset
-            end)
+        for Attempt = 1, 3 do
+            if Preload() then
+                return
+            end
+            task.wait(0.4 * Attempt)
         end
     end)
 end
-
 function AssetLoader:Bind(Target, Property, Asset)
     if typeof(Target) ~= "Instance" or type(Property) ~= "string" then
         return
