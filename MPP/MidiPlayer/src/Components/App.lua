@@ -6,6 +6,7 @@ local Workspace = game:GetService("Workspace")
 
 local MidiPlayer = script:FindFirstAncestor("MidiPlayer")
 assert(MidiPlayer, "MidiPlayer folder not found. Keep the MPP folder structure intact.")
+local AssetLoader = require(MidiPlayer:WaitForChild("AssetLoader"))
 
 local FastDraggable = require(MidiPlayer:WaitForChild("FastDraggable"))
 local Components = MidiPlayer:WaitForChild("Components")
@@ -87,6 +88,7 @@ function App:Init()
 
     Gui.ResetOnSpawn = false
     Gui.Enabled = true
+    AssetLoader:Apply(Gui)
     Gui.DisplayOrder = 10000
     Frame.Active = true
     Handle.Active = true
