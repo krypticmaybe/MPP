@@ -1,6 +1,6 @@
 -- mvp
 
-local Version = "1.4.40"
+local Version = "1.4.41"
 local Root = "MPP"
 local PackageRoot = Root .. "/MidiPlayer"
 local MarkerPath = Root .. "/.version"
@@ -123,6 +123,7 @@ end
 
 local Files = {
     "MPP/MidiPlayer/src/Assets/ScreenGui.rbxm.base64",
+    "MPP/MidiPlayer/src/AssetLoader.lua",
     "MPP/MidiPlayer/src/Components/App.lua",
     "MPP/MidiPlayer/src/Components/Controller.lua",
     "MPP/MidiPlayer/src/Components/Preview.lua",
@@ -151,6 +152,7 @@ EnsureFolder(PackageRoot .. "/src/Assets")
 EnsureFolder(PackageRoot .. "/src/Components")
 EnsureFolder(PackageRoot .. "/src/Util")
 EnsureFolder(Root .. "/Midi")
+EnsureFolder(Root .. "/Images")
 
 
 local function MigrateLegacyMidi()
@@ -185,6 +187,16 @@ local function MigrateLegacyMidi()
 end
 
 MigrateLegacyMidi()
+
+local PresetMidiPath = Root .. "/Midi/Raining Tacos - Parry Gripp.mid"
+if not isfile(PresetMidiPath) then
+    local PresetMidiUrl = "https://raw.githubusercontent.com/kryptic7z/MPP/main/MPP/MidiPlayer/src/Assets/PresettedMidis/Parry%20Gripp%20-%20Raining%20Tacos.mid"
+    local PresetMidiContent = Fetch(PresetMidiUrl)
+    writefile(PresetMidiPath, PresetMidiContent)
+    if not isfile(PresetMidiPath) then
+        error("MPP could not install the preset MIDI: Raining Tacos - Parry Gripp.")
+    end
+end
 
 local ForceUpdate = not isfile(MarkerPath) or readfile(MarkerPath) ~= Version
 
