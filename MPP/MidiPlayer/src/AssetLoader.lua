@@ -278,14 +278,16 @@ local function GetThumbnailUrl(AssetId)
 end
 
 local function DeleteInvalidFile(Path)
-    local DeleteFunctions = {
-        Environment.delfile,
-        Environment.deletefile,
-        _G.delfile,
-        _G.deletefile
-    }
+    for _, Name in ipairs({ "delfile", "deletefile" }) do
+        local DeleteFunction = Environment[Name]
+        if type(DeleteFunction) == "function" then
+            local Success = pcall(DeleteFunction, Path)
+            if Success then
+                return
+            end
+        end
 
-    for _, DeleteFunction in ipairs(DeleteFunctions) do
+        DeleteFunction = _G[Name]
         if type(DeleteFunction) == "function" then
             local Success = pcall(DeleteFunction, Path)
             if Success then
