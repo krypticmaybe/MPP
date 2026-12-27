@@ -143,6 +143,15 @@ function Controller:Init(Frame)
     Main = Frame.Main
     Controls = Main.Controller
 
+    AssetLoader:Bind(Controls.Resume, "Image", "rbxassetid://5915551861")
+    AssetLoader:Bind(Controls.LeftHand, "Image", "rbxassetid://8068793800")
+
+    local SongIcon = Controls:FindFirstChild("DIcon", true)
+    if SongIcon then
+        AssetLoader:Bind(SongIcon, "Image", "rbxassetid://5915498345")
+        SongIcon.ImageTransparency = 0
+    end
+
     self:_StartHandButtons()
     task.defer(function()
         RunService.Heartbeat:Wait()
