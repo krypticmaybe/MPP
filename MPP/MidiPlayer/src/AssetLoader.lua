@@ -531,6 +531,9 @@ function AssetLoader:Bind(Target, Property, Asset)
     end
 
     if CurrentBinding == AssetId and QueuedAssets[AssetId] then
+        pcall(function()
+            Target[Property] = Asset
+        end)
         return
     end
 
