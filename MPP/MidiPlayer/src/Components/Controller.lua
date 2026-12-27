@@ -5,6 +5,7 @@ local Thread = require(MidiPlayer.Util.Thread)
 local Song = require(MidiPlayer.Song)
 local FastTween = require(MidiPlayer.FastTween)
 local Preview = require(MidiPlayer.Components.Preview)
+local AssetLoader = require(MidiPlayer.AssetLoader)
 
 local Controller = {
     CurrentSong = nil;
@@ -122,7 +123,7 @@ function Controller:Update()
         Controls.MissScrubber.Progress.Size = UDim2.fromScale(math.clamp(MissPercent / 100, 0, 1), 1)
         Controls.Scrubber.Progress.Size = UDim2.fromScale(Progress, 1)
         Controls.Scrubber.Fill.Size = UDim2.fromScale(1 - Progress, 1)
-        Controls.Resume.Image = CurrentSong.IsPlaying and "rbxassetid://5915789609" or "rbxassetid://5915551861"
+        Controls.Resume.Image = AssetLoader:Get(CurrentSong.IsPlaying and "rbxassetid://5915789609" or "rbxassetid://5915551861")
     else
         Main.Title.Text = "No song selected"
         Controls.Time.Text = "0:00"
@@ -132,7 +133,7 @@ function Controller:Update()
         Controls.Scrubber.Fill.Size = UDim2.fromScale(1, 1)
         Controls.SpeedScrubber.Progress.Size = UDim2.fromScale(0.5, 1)
         Controls.MissScrubber.Progress.Size = UDim2.fromScale(0, 1)
-        Controls.Resume.Image = "rbxassetid://5915551861"
+        Controls.Resume.Image = AssetLoader:Get("rbxassetid://5915551861")
         Controls.RightHand.ImageTransparency = 0
         Controls.LeftHand.ImageTransparency = 0
     end
