@@ -3,6 +3,11 @@ local Environment = _G
 local AssetDirectory = "MPP/Images"
 local LoadedAssets = {}
 local WatchedObjects = setmetatable({}, { __mode = "k" })
+local WatchedRoots = setmetatable({}, { __mode = "k" })
+local QueuedAssets = {}
+local AssetCallbacks = {}
+local AssetQueue = {}
+local WorkerRunning = false
 local HttpService = game:GetService("HttpService")
 local PngSignature = string.char(137, 80, 78, 71, 13, 10, 26, 10)
 local ImageProperties = {
@@ -117,7 +122,7 @@ local function GetThumbnailUrl(AssetId)
         .. "&returnPolicy=PlaceHolder&size=420x420&format=Png"
     local Content = RequestContent(Url)
 
-    if not Content then
+    if type(Content) ~= "string" then
         return nil
     end
 
@@ -130,11 +135,20 @@ local function GetThumbnailUrl(AssetId)
     end
 
     local Entry = Data.data[1]
-    if type(Entry) == "table" and type(Entry.imageUrl) == "string" then
+    if type(Entry) == "table" and type(Entry.imageUrl) == "string" and Entry.imageUrl ~= "" then
         return Entry.imageUrl
     end
 
     return nil
+end
+
+local function DeleteInvalidFile(Path)
+    local DeleteFunction = Environment.delfile or Environment.deletefile or _G.delfile or _G.deletefile
+    if type(DeleteFunction) == "function" then
+        pcall(DeleteFunction, Path)
+    else
+        pcall(writefile, Path, "")
+    end
 end
 
 local function DownloadAsset(AssetId, Path)
@@ -143,16 +157,23 @@ local function DownloadAsset(AssetId, Path)
         if ReadSuccess and IsPng(Existing) then
             return true
         end
+        DeleteInvalidFile(Path)
     end
 
     EnsureAssetDirectory()
 
-    local Content = RequestContent("https://assetdelivery.roblox.com/v1/asset/?id=" .. AssetId)
+    local ThumbnailUrl = GetThumbnailUrl(AssetId)
+    local Content
+
+    if ThumbnailUrl then
+        Content = RequestContent(ThumbnailUrl)
+    end
+
     if not IsPng(Content) then
-        local ThumbnailUrl = GetThumbnailUrl(AssetId)
-        if ThumbnailUrl then
-            Content = RequestContent(ThumbnailUrl)
-        end
+        local LegacyUrl = "https://www.roblox.com/asset-thumbnail/image?assetId="
+            .. AssetId
+            .. "&width=420&height=420&format=png"
+        Content = RequestContent(LegacyUrl)
     end
 
     if not IsPng(Content) then
@@ -166,7 +187,96 @@ local function DownloadAsset(AssetId, Path)
     end
 
     local ReadSuccess, SavedContent = pcall(readfile, Path)
-    return ReadSuccess and IsPng(SavedContent)
+    if not ReadSuccess or not IsPng(SavedContent) then
+        DeleteInvalidFile(Path)
+        return false
+    end
+
+    return true
+end
+
+local function LoadAsset(AssetId)
+    local AssetFunction = GetAssetFunction()
+    if not AssetFunction then
+        return nil
+    end
+
+    local Path = AssetDirectory .. "/" .. AssetId .. ".png"
+    if not DownloadAsset(AssetId, Path) then
+        return nil
+    end
+
+    local Success, CustomAsset = pcall(AssetFunction, Path)
+    if Success and type(CustomAsset) == "string" and CustomAsset ~= "" then
+        return CustomAsset
+    end
+
+    warn("MPP could not load local PNG image asset " .. AssetId)
+    return nil
+end
+
+local function StartWorker()
+    if WorkerRunning then
+        return
+    end
+
+    WorkerRunning = true
+
+    task.spawn(function()
+        while #AssetQueue > 0 do
+            local AssetId = table.remove(AssetQueue, 1)
+            local Success, Result = pcall(LoadAsset, AssetId)
+
+            if Success and type(Result) == "string" and Result ~= "" then
+                LoadedAssets[AssetId] = Result
+            elseif not Success then
+                warn("MPP image conversion failed for asset " .. AssetId .. ": " .. tostring(Result))
+            end
+
+            QueuedAssets[AssetId] = nil
+
+            local Callbacks = AssetCallbacks[AssetId]
+            AssetCallbacks[AssetId] = nil
+
+            if Callbacks then
+                for _, Callback in ipairs(Callbacks) do
+                    task.spawn(function()
+                        pcall(Callback, LoadedAssets[AssetId])
+                    end)
+                end
+            end
+
+            task.wait()
+        end
+
+        WorkerRunning = false
+
+        if #AssetQueue > 0 then
+            StartWorker()
+        end
+    end)
+end
+
+local function QueueAsset(AssetId, Callback)
+    if LoadedAssets[AssetId] then
+        if Callback then
+            task.spawn(Callback, LoadedAssets[AssetId])
+        end
+        return
+    end
+
+    if Callback then
+        AssetCallbacks[AssetId] = AssetCallbacks[AssetId] or {}
+        AssetCallbacks[AssetId][#AssetCallbacks[AssetId] + 1] = Callback
+    end
+
+    if QueuedAssets[AssetId] then
+        return
+    end
+
+    QueuedAssets[AssetId] = true
+    AssetQueue[#AssetQueue + 1] = AssetId
+    StartWorker()
 end
 
 function AssetLoader:Get(Asset)
@@ -179,24 +289,10 @@ function AssetLoader:Get(Asset)
         return LoadedAssets[AssetId]
     end
 
-    local AssetFunction = GetAssetFunction()
-    if not AssetFunction then
-        return Asset
+    if GetAssetFunction() then
+        QueueAsset(AssetId)
     end
 
-    local Path = AssetDirectory .. "/" .. AssetId .. ".png"
-    if not DownloadAsset(AssetId, Path) then
-        warn("MPP could not cache image asset " .. AssetId)
-        return Asset
-    end
-
-    local Success, CustomAsset = pcall(AssetFunction, Path)
-    if Success and type(CustomAsset) == "string" and CustomAsset ~= "" then
-        LoadedAssets[AssetId] = CustomAsset
-        return CustomAsset
-    end
-
-    warn("MPP could not load local image asset " .. AssetId)
     return Asset
 end
 
@@ -226,16 +322,35 @@ local function ApplyObject(Self, Object)
             return
         end
 
-        local Loaded = Self:Get(Current)
-        if Loaded == Current then
+        local Loaded = LoadedAssets[AssetId]
+        if Loaded then
+            Applying[Property] = true
+            pcall(function()
+                Object[Property] = Loaded
+            end)
+            Applying[Property] = nil
             return
         end
 
-        Applying[Property] = true
-        pcall(function()
-            Object[Property] = Loaded
+        QueueAsset(AssetId, function(CustomAsset)
+            if not CustomAsset then
+                return
+            end
+
+            local ReadSuccess, Latest = pcall(function()
+                return Object[Property]
+            end)
+
+            if not ReadSuccess or GetImageAssetId(Latest) ~= AssetId then
+                return
+            end
+
+            Applying[Property] = true
+            pcall(function()
+                Object[Property] = CustomAsset
+            end)
+            Applying[Property] = nil
         end)
-        Applying[Property] = nil
     end
 
     for _, Property in ipairs(ImageProperties) do
@@ -249,6 +364,11 @@ local function ApplyObject(Self, Object)
 end
 
 function AssetLoader:Apply(Target)
+    if WatchedRoots[Target] then
+        return
+    end
+    WatchedRoots[Target] = true
+
     ApplyObject(self, Target)
 
     for _, Descendant in ipairs(Target:GetDescendants()) do
@@ -257,6 +377,7 @@ function AssetLoader:Apply(Target)
 
     Target.DescendantAdded:Connect(function(Descendant)
         ApplyObject(self, Descendant)
+
         for _, Child in ipairs(Descendant:GetDescendants()) do
             ApplyObject(self, Child)
         end
