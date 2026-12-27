@@ -91,7 +91,10 @@ local function SetPinAppearance(PinIcon)
     if not PinIcon then
         return
     end
-    AssetLoader:Bind(PinIcon, "Image", RainingTacosPinned and PinnedImage or UnpinnedImage)
+    local PinAsset = RainingTacosPinned and PinnedImage or UnpinnedImage
+    local PinAssetId = RainingTacosPinned and "116814387809557" or "83047670009544"
+    local PinThumbnail = "rbxthumb://type=Asset&id=" .. PinAssetId .. "&w=420&h=420"
+    AssetLoader:BindNative(PinIcon, "Image", PinAsset, PinThumbnail)
     PinIcon.ImageRectSize = Vector2.zero
     PinIcon.ImageRectOffset = Vector2.zero
     PinIcon.ImageTransparency = 0
