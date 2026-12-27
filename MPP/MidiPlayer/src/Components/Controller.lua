@@ -225,7 +225,7 @@ function Controller:_PositionHandButtons()
     local HandGap = 3
     local GroupWidth = HandSize * 2 + HandGap
     local EdgeGap = 6
-    local GroupX = TargetPosition.X - GroupWidth - EdgeGap
+    local GroupX = TargetPosition.X + TargetSize.X + EdgeGap
     local GroupY = TargetPosition.Y + (TargetSize.Y - HandSize) / 2
 
     RightHand.AnchorPoint = Vector2.zero
