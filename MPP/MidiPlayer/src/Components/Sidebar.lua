@@ -8,8 +8,8 @@ local Sidebar = {}
 local Elements = {}
 local FavoriteButtons = {}
 local PinIcons = {}
-local FavoriteImage = AssetLoader:Get("rbxassetid://121106070017957")
-local NonFavoriteImage = AssetLoader:Get("rbxassetid://71023809654860")
+local FavoriteImage = "rbxassetid://121106070017957"
+local NonFavoriteImage = "rbxassetid://71023809654860"
 local PinnedImage = "rbxassetid://116814387809557"
 local UnpinnedImage = "rbxassetid://83047670009544"
 local RainingTacosPath = "MPP/Midi/Raining Tacos - Parry Gripp.mid"
@@ -91,7 +91,7 @@ local function SetPinAppearance(PinIcon)
     if not PinIcon then
         return
     end
-    PinIcon.Image = AssetLoader:Get(RainingTacosPinned and PinnedImage or UnpinnedImage)
+    AssetLoader:Bind(PinIcon, "Image", RainingTacosPinned and PinnedImage or UnpinnedImage)
     PinIcon.ImageRectSize = Vector2.zero
     PinIcon.ImageRectOffset = Vector2.zero
     PinIcon.ImageTransparency = 0
@@ -127,7 +127,7 @@ local function GetDisplayName(FilePath)
 end
 
 local function SetFavoriteAppearance(FilePath, FavoriteButton)
-    FavoriteButton.Image = Favorites[FilePath] and FavoriteImage or NonFavoriteImage
+    AssetLoader:Bind(FavoriteButton, "Image", Favorites[FilePath] and FavoriteImage or NonFavoriteImage)
     FavoriteButton.ImageRectSize = Vector2.zero
     FavoriteButton.ImageRectOffset = Vector2.zero
     FavoriteButton.ImageTransparency = 0
