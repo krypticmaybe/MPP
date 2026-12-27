@@ -71,19 +71,6 @@ end
 
 local function LoadPinState()
     RainingTacosPinned = true
-    if type(isfile) ~= "function" or type(readfile) ~= "function" or not isfile(PinStatePath) then
-        return
-    end
-    local Success, Raw = pcall(readfile, PinStatePath)
-    if not Success or type(Raw) ~= "string" then
-        return
-    end
-    local DecodeSuccess, Data = pcall(function()
-        return HttpService:JSONDecode(Raw)
-    end)
-    if DecodeSuccess and type(Data) == "table" and type(Data.Pinned) == "boolean" then
-        RainingTacosPinned = Data.Pinned
-    end
 end
 
 local function SavePinState()
@@ -462,6 +449,7 @@ end
 function Sidebar:Init(Frame)
     LoadFavorites()
     LoadPinState()
+    SavePinState()
     SidebarFrame = Frame.Sidebar
     SongTemplate = SidebarFrame.Songs.Song
     SongTemplate.Parent = nil
