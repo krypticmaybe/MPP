@@ -7,7 +7,7 @@ local Sidebar = {}
 local Elements = {}
 local FavoriteButtons = {}
 local FavoriteAnimationTokens = {}
-local FavoriteSpriteSheet = "rbxassetid://130836393012622"
+local FavoriteSpriteSheet = "rbxassetid://122318937057915"
 local NonFavoriteImage = "rbxassetid://71023809654860"
 local TweenSettings = { 0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out }
 local MidiDirectory = "MPP/Midi"
@@ -106,6 +106,7 @@ local function SetFavoriteAppearance(FilePath, FavoriteButton)
 
             while FavoriteAnimationTokens[FilePath] == AnimationToken
                 and FavoriteButton.Parent
+                and FavoriteViewport.Parent
                 and Favorites[FilePath] do
                 local Column = SpriteIndex % 4
                 local Row = math.floor(SpriteIndex / 4)
