@@ -203,7 +203,7 @@ function Controller:_PositionHandButtons()
         return
     end
 
-    local MissTarget = MissLabel or MissIcon or MissScrubber
+    local MissTarget = MissIcon or MissLabel or MissScrubber
     if not MissTarget or not MissTarget:IsA("GuiObject") then
         return
     end
@@ -224,8 +224,8 @@ function Controller:_PositionHandButtons()
     local HandSize = 18
     local HandGap = 3
     local GroupWidth = HandSize * 2 + HandGap
-    local EdgeGap = 8
-    local GroupX = TargetPosition.X + TargetSize.X + EdgeGap
+    local EdgeGap = 6
+    local GroupX = TargetPosition.X - GroupWidth - EdgeGap
     local GroupY = TargetPosition.Y + (TargetSize.Y - HandSize) / 2
 
     RightHand.AnchorPoint = Vector2.zero
