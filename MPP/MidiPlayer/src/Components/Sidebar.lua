@@ -110,7 +110,13 @@ local function SetPinAppearance(PinIcon)
     PinIcon.ImageTransparency = 0
     PinIcon.BackgroundTransparency = 1
     PinIcon.BorderSizePixel = 0
+    PinIcon.ImageColor3 = Color3.new(1, 1, 1)
+    PinIcon.ScaleType = Enum.ScaleType.Fit
+    PinIcon.ZIndex = math.max(PinIcon.Parent.ZIndex, PinIcon.Parent:FindFirstChild("Title", true) and PinIcon.Parent:FindFirstChild("Title", true).ZIndex or 1) + 2
     PinIcon.Active = true
+    if PinIcon:IsA("GuiButton") then
+        PinIcon.AutoButtonColor = false
+    end
 end
 
 local function GetFileName(FilePath)
@@ -224,7 +230,14 @@ function Sidebar:CreateElement(FilePath)
             PinIcon.BorderSizePixel = 0
             PinIcon.AutoButtonColor = false
             PinIcon.ScaleType = Enum.ScaleType.Fit
+            PinIcon.ZIndex = math.max(Element.ZIndex, Title and Title.ZIndex or 1) + 2
             PinIcon.Parent = Element
+            if Title and Title:IsA("TextLabel") then
+                local TitlePosition = Title.Position
+                local TitleSize = Title.Size
+                Title.Position = UDim2.new(TitlePosition.X.Scale, TitlePosition.X.Offset + 20, TitlePosition.Y.Scale, TitlePosition.Y.Offset)
+                Title.Size = UDim2.new(TitleSize.X.Scale, TitleSize.X.Offset - 20, TitleSize.Y.Scale, TitleSize.Y.Offset)
+            end
         end
         PinIcon.Active = true
         PinIcon.Selectable = false
