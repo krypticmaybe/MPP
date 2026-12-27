@@ -175,6 +175,20 @@ function Sidebar:CreateElement(FilePath)
         end
     end
 
+    local SongIcon = Element:FindFirstChild("Icon", true)
+    if SongIcon and SongIcon:IsA("ImageLabel") then
+        AssetLoader:BindNative(
+            SongIcon,
+            "Image",
+            "rbxassetid://5915498345",
+            "rbxthumb://type=Asset&id=5915498345&w=420&h=420"
+        )
+        SongIcon.ImageTransparency = 0
+        SongIcon.ImageRectSize = Vector2.zero
+        SongIcon.ImageRectOffset = Vector2.zero
+        SongIcon.ImageColor3 = Color3.new(1, 1, 1)
+    end
+
     local Title = Element:FindFirstChild("Title", true)
     if Title and Title:IsA("TextLabel") then
         Title.Size = UDim2.new(Title.Size.X.Scale, Title.Size.X.Offset - 30, Title.Size.Y.Scale, Title.Size.Y.Offset)
