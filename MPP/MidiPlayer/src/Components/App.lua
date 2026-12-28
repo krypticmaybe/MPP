@@ -86,11 +86,6 @@ function App:Init()
     local Handle = Frame:FindFirstChild("Handle")
     assert(Handle, "The MIDI player drag Handle is missing.")
 
-    local AmbientShadow = Gui:FindFirstChild("AmbientShadow", true)
-    if AmbientShadow then
-        AmbientShadow:Destroy()
-    end
-
     Gui.ResetOnSpawn = false
     Gui.Enabled = true
     AssetLoader:Apply(Gui)
