@@ -93,6 +93,8 @@ end
 
 function Preview:Init(Frame)
     PreviewFrame = Frame.Preview
+    PreviewFrame.BackgroundTransparency = 1
+    PreviewFrame.BorderSizePixel = 0
     Notes = PreviewFrame.Notes
     NoteTemplate = Notes.Note
     NoteTemplate.Parent = nil
