@@ -28,6 +28,12 @@ local SearchActive = false
 local SavedCanvasPosition
 local ScrollRestoreGeneration = 0
 
+local function GetFavoriteKey(FilePath)
+    local NormalizedPath = tostring(FilePath or ""):gsub("\\", "/")
+    local FileName = NormalizedPath:match("([^/]+)$") or NormalizedPath
+    return MidiDirectory .. "/" .. FileName
+end
+
 local function LoadFavorites()
     Favorites = {}
     if type(isfile) ~= "function" or type(readfile) ~= "function" then
@@ -49,8 +55,7 @@ local function LoadFavorites()
     end
     for FilePath, IsFavorite in pairs(Data) do
         if type(FilePath) == "string" and IsFavorite == true then
-            local NormalizedPath = FilePath:gsub("\\", "/"):gsub("^MIDIV1%.4/midi/", "MPP/Midi/")
-            Favorites[NormalizedPath] = true
+            Favorites[GetFavoriteKey(FilePath)] = true
         end
     end
 end
@@ -59,14 +64,40 @@ local function SaveFavorites()
     if type(writefile) ~= "function" then
         return false
     end
-    local Success, Encoded = pcall(function()
+
+    if type(isfolder) == "function" then
+        local FolderCheck, FolderExists = pcall(isfolder, "MPP")
+        if FolderCheck and not FolderExists and type(makefolder) == "function" then
+            local FolderCreated = pcall(makefolder, "MPP")
+            if not FolderCreated then
+                local RetryCheck, RetryExists = pcall(isfolder, "MPP")
+                if not RetryCheck or not RetryExists then
+                    return false
+                end
+            end
+        end
+    end
+
+    local EncodeSuccess, Encoded = pcall(function()
         return HttpService:JSONEncode(Favorites)
     end)
-    if not Success then
+    if not EncodeSuccess then
         return false
     end
-    local WriteSuccess = pcall(writefile, FavoritesPath, Encoded)
-    return WriteSuccess
+
+    local WriteSuccess, WriteResult = pcall(writefile, FavoritesPath, Encoded)
+    if not WriteSuccess or WriteResult == false then
+        return false
+    end
+
+    if type(readfile) == "function" then
+        local VerifySuccess, SavedContent = pcall(readfile, FavoritesPath)
+        if not VerifySuccess or SavedContent ~= Encoded then
+            return false
+        end
+    end
+
+    return true
 end
 
 local function LoadPinState()
@@ -130,7 +161,7 @@ local function GetDisplayName(FilePath)
 end
 
 local function SetFavoriteAppearance(FilePath, FavoriteButton)
-    AssetLoader:Bind(FavoriteButton, "Image", Favorites[FilePath] and FavoriteImage or NonFavoriteImage)
+    AssetLoader:Bind(FavoriteButton, "Image", Favorites[GetFavoriteKey(FilePath)] and FavoriteImage or NonFavoriteImage)
     FavoriteButton.ImageRectSize = Vector2.zero
     FavoriteButton.ImageRectOffset = Vector2.zero
     FavoriteButton.ImageTransparency = 0
@@ -312,13 +343,15 @@ function Sidebar:CreateElement(FilePath)
     end)
 
     FavoriteButton.Activated:Connect(function()
-        if Favorites[FilePath] then
-            Favorites[FilePath] = nil
+        if Favorites[GetFavoriteKey(FilePath)] then
+            Favorites[GetFavoriteKey(FilePath)] = nil
         else
-            Favorites[FilePath] = true
+            Favorites[GetFavoriteKey(FilePath)] = true
         end
         SetFavoriteAppearance(FilePath, FavoriteButton)
-        SaveFavorites()
+        if not SaveFavorites() then
+            warn("MPP could not save favorite songs to " .. FavoritesPath .. ". Check executor file write permissions.")
+        end
         self:Update()
     end)
 
@@ -411,8 +444,8 @@ function Sidebar:Update()
         if LeftPreset ~= RightPreset then
             return RainingTacosPinned and LeftPreset or not RainingTacosPinned and RightPreset
         end
-        local LeftFavorite = Favorites[Left] == true
-        local RightFavorite = Favorites[Right] == true
+        local LeftFavorite = Favorites[GetFavoriteKey(Left)] == true
+        local RightFavorite = Favorites[GetFavoriteKey(Right)] == true
         if LeftFavorite ~= RightFavorite then
             return LeftFavorite
         end
