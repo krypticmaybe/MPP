@@ -5,6 +5,7 @@ local Thread = require(MidiPlayer.Util.Thread)
 local Song = require(MidiPlayer.Song)
 local FastTween = require(MidiPlayer.FastTween)
 local Preview = require(MidiPlayer.Components.Preview)
+local Input = require(MidiPlayer.Input)
 local AssetLoader = require(MidiPlayer.AssetLoader)
 
 local Controller = {
@@ -16,11 +17,17 @@ local Genv = (getgenv and getgenv()) or _G
 Genv.LeftHand = true
 Genv.RightHand = true
 Genv._hideSongPreview = Genv._hideSongPreview or false
+Genv._mppOneLine = Genv._mppOneLine == true
+Genv._mppDirectPlay = false
 
 local UserInputService = game:GetService("UserInputService")
 local RunService = game:GetService("RunService")
 local Main
 local Controls
+local RootFrame
+local PreviewActionBar
+local OneLineButton
+local DirectPlayButton
 
 local function BindSlider(Track, Hitbox, OnChanged, PauseOnMove)
     local Dragging = false
@@ -140,6 +147,7 @@ function Controller:Update()
 end
 
 function Controller:Init(Frame)
+    RootFrame = Frame
     Main = Frame.Main
     Controls = Main.Controller
 
@@ -167,6 +175,7 @@ function Controller:Init(Frame)
     self:_StartMissScrubber()
     self:_StartPlaybackButton()
     self:_StartHidePreviewButton()
+    self:_StartPreviewModeControls()
 
     Thread.DelayRepeat(1 / 60, function()
         local CurrentSong = self.CurrentSong
@@ -180,18 +189,123 @@ function Controller:Init(Frame)
     end)
 end
 
+function Controller:_StartPreviewModeControls()
+    local Bar = Instance.new("Frame")
+    Bar.Name = "MPPPreviewModeControls"
+    Bar.AnchorPoint = Vector2.new(1, 0)
+    Bar.Position = UDim2.new(1, -10, 0, 7)
+    Bar.Size = UDim2.fromOffset(194, 29)
+    Bar.BackgroundTransparency = 1
+    Bar.BorderSizePixel = 0
+    Bar.ZIndex = 100
+    Bar.Parent = RootFrame
+    PreviewActionBar = Bar
+
+    local function CreateButton(Name, Text, Position, Width)
+        local Button = Instance.new("TextButton")
+        Button.Name = Name
+        Button.Position = Position
+        Button.Size = UDim2.fromOffset(Width, 27)
+        Button.BackgroundColor3 = Color3.fromRGB(48, 48, 48)
+        Button.BorderColor3 = Color3.fromRGB(82, 82, 82)
+        Button.BorderSizePixel = 1
+        Button.AutoButtonColor = true
+        Button.Font = Enum.Font.GothamMedium
+        Button.Text = Text
+        Button.TextColor3 = Color3.fromRGB(245, 245, 245)
+        Button.TextSize = 13
+        Button.ZIndex = 101
+        Button.Parent = Bar
+        return Button
+    end
+
+    OneLineButton = CreateButton("OneLine", "One Line", UDim2.fromOffset(0, 1), 88)
+    DirectPlayButton = CreateButton("DirectPlay", "Direct Play", UDim2.fromOffset(94, 1), 100)
+
+    local function RefreshButtons()
+        local PreviewOff = Genv._hideSongPreview == true
+        local OneLineEnabled = Genv._mppOneLine == true
+        OneLineButton.Visible = PreviewOff
+        DirectPlayButton.Visible = PreviewOff and OneLineEnabled
+        Bar.Visible = PreviewOff
+        OneLineButton.BackgroundColor3 = OneLineEnabled and Color3.fromRGB(88, 88, 88) or Color3.fromRGB(48, 48, 48)
+        DirectPlayButton.BackgroundColor3 = Genv._mppDirectPlay and Color3.fromRGB(88, 88, 88) or Color3.fromRGB(48, 48, 48)
+    end
+
+    OneLineButton.Activated:Connect(function()
+        local Enabled = not Genv._mppOneLine
+        if not Enabled then
+            Genv._mppDirectPlay = false
+        end
+        Preview:SetOneLine(Enabled, self.CurrentSong)
+        RefreshButtons()
+    end)
+
+    DirectPlayButton.Activated:Connect(function()
+        local Enabled = not Genv._mppDirectPlay
+        local CurrentSong = self.CurrentSong
+        if Enabled and CurrentSong and not CurrentSong.IsAudio then
+            if CurrentSong.IsPlaying then
+                CurrentSong:Pause()
+            end
+            CurrentSong:JumpTo(0)
+        end
+        Preview:SetDirectPlay(Enabled, CurrentSong)
+        RefreshButtons()
+        self:Update()
+    end)
+
+    UserInputService.InputBegan:Connect(function(InputObject)
+        if not Genv._hideSongPreview or not Genv._mppOneLine or not Genv._mppDirectPlay then
+            return
+        end
+        local CurrentSong = self.CurrentSong
+        if not CurrentSong or CurrentSong.IsAudio or UserInputService:GetFocusedTextBox() then
+            return
+        end
+        if InputObject.UserInputType ~= Enum.UserInputType.Keyboard then
+            return
+        end
+        local IsShiftDown = UserInputService:IsKeyDown(Enum.KeyCode.LeftShift) or UserInputService:IsKeyDown(Enum.KeyCode.RightShift)
+        local Pitch = Input.GetPitchFromInput(InputObject.KeyCode, IsShiftDown)
+        if Pitch then
+            Preview:PressDirectPlay(Pitch)
+        end
+    end)
+
+    RefreshButtons()
+end
+
 function Controller:_StartHidePreviewButton()
     local TogglePreview = Main.TogglePreview
+    if TogglePreview:IsA("TextButton") then
+        TogglePreview.TextSize = math.max(TogglePreview.TextSize, 16)
+    end
+    for _, Descendant in ipairs(TogglePreview:GetDescendants()) do
+        if Descendant:IsA("TextLabel") or Descendant:IsA("TextButton") then
+            Descendant.TextSize = math.max(Descendant.TextSize, 16)
+        end
+    end
+
     TogglePreview.Activated:Connect(function()
         Genv._hideSongPreview = not Genv._hideSongPreview
         if Genv._hideSongPreview then
             FastTween(TogglePreview.Fill, { 0.1 }, { Size = UDim2.new() })
         else
+            Genv._mppOneLine = false
+            Genv._mppDirectPlay = false
             FastTween(TogglePreview.Fill, { 0.1 }, { Size = UDim2.new(1, -12, 1, -12) })
         end
         local CurrentSong = self.CurrentSong
         if CurrentSong and not CurrentSong.IsAudio then
             Preview:Draw(CurrentSong)
+        end
+        if PreviewActionBar then
+            PreviewActionBar.Visible = Genv._hideSongPreview
+            OneLineButton.Visible = Genv._hideSongPreview
+            DirectPlayButton.Visible = Genv._hideSongPreview and Genv._mppOneLine
+            OneLineButton.BackgroundColor3 = Genv._mppOneLine and Color3.fromRGB(88, 88, 88) or Color3.fromRGB(48, 48, 48)
+            DirectPlayButton.BackgroundColor3 = Genv._mppDirectPlay and Color3.fromRGB(88, 88, 88) or Color3.fromRGB(48, 48, 48)
         end
     end)
 end
@@ -202,7 +316,12 @@ function Controller:_StartPlaybackButton()
         if not CurrentSong then
             return
         end
-        if CurrentSong.IsPlaying then
+        if Genv._mppDirectPlay then
+            if CurrentSong.IsPlaying then
+                CurrentSong:Pause()
+            end
+            Preview:StartDirectPlay(CurrentSong)
+        elseif CurrentSong.IsPlaying then
             CurrentSong:Pause()
         else
             CurrentSong:Play()
