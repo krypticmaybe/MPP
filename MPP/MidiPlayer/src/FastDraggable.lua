@@ -10,6 +10,12 @@ local function FastDraggable(Gui, Handle)
     local ActiveTouchId = nil
     local DragStart = nil
     local StartPosition = nil
+    local Connections = {}
+
+    local function Track(Connection)
+        Connections[#Connections + 1] = Connection
+        return Connection
+    end
 
     local function Begin(Input)
         if Dragging then
@@ -49,22 +55,34 @@ local function FastDraggable(Gui, Handle)
         end
     end
 
-    Handle.InputBegan:Connect(Begin)
+    Track(Handle.InputBegan:Connect(Begin))
 
-    UserInputService.InputChanged:Connect(function(Input)
+    Track(UserInputService.InputChanged:Connect(function(Input)
         if MouseDragging and Dragging and Input.UserInputType == Enum.UserInputType.MouseMovement then
             Update(Input.Position)
         end
-    end)
+    end))
 
-    UserInputService.TouchMoved:Connect(function(Input)
+    Track(UserInputService.TouchMoved:Connect(function(Input)
         if ActiveTouchId ~= nil and Input.TouchId == ActiveTouchId then
             Update(Input.Position)
         end
     end)
 
-    UserInputService.InputEnded:Connect(Finish)
-    UserInputService.TouchEnded:Connect(Finish)
+    Track(UserInputService.InputEnded:Connect(Finish))
+    Track(UserInputService.TouchEnded:Connect(Finish))
+
+    return function()
+        Dragging = false
+        MouseDragging = false
+        ActiveTouchId = nil
+        for _, Connection in ipairs(Connections) do
+            pcall(function()
+                Connection:Disconnect()
+            end)
+        end
+        table.clear(Connections)
+    end
 end
 
 return FastDraggable
