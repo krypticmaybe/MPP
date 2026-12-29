@@ -7,6 +7,8 @@ local Workspace = game:GetService("Workspace")
 local MidiPlayer = script:FindFirstAncestor("MidiPlayer")
 assert(MidiPlayer, "MidiPlayer folder not found. Keep the MPP folder structure intact.")
 local AssetLoader = require(MidiPlayer:WaitForChild("AssetLoader"))
+local Maid = require(MidiPlayer:WaitForChild("Util"):WaitForChild("Maid"))
+local AppMaid = Maid.new()
 
 local FastDraggable = require(MidiPlayer:WaitForChild("FastDraggable"))
 local Components = MidiPlayer:WaitForChild("Components")
@@ -81,6 +83,13 @@ function App:GetGUI()
 end
 
 function App:Init()
+    local Environment = GetEnvironment()
+    local PreviousCleanup = Environment.MPP_Cleanup or Environment.MPP_Shutdown
+    if type(PreviousCleanup) == "function" then
+        pcall(PreviousCleanup)
+    end
+    AppMaid:DoCleaning()
+
     local Frame = Gui:FindFirstChild("Frame")
     assert(Frame, "The MIDI player Frame is missing.")
     local Handle = Frame:FindFirstChild("Handle")
@@ -112,21 +121,42 @@ function App:Init()
         Gui.Parent = PlayerGui
     end
 
-    FastDraggable(Frame, Handle)
+    local DragCleanup = FastDraggable(Frame, Handle)
+    if type(DragCleanup) == "function" then
+        AppMaid:GiveTask(DragCleanup)
+    end
 
     task.defer(function()
         ApplyMobileScale(Frame)
         local Camera = Workspace.CurrentCamera
         if Camera then
-            Camera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
+            AppMaid:GiveTask(Camera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
                 ApplyMobileScale(Frame)
-            end)
+            end))
         end
     end)
 
     Preview:Init(Frame)
     Controller:Init(Frame)
     Sidebar:Init(Frame)
+
+    local function Shutdown()
+        pcall(function()
+            Controller:Destroy()
+        end)
+        AppMaid:DoCleaning()
+        if Gui and Gui.Parent then
+            Gui:Destroy()
+        end
+        local CurrentEnvironment = GetEnvironment()
+        if CurrentEnvironment.MPP_Cleanup == Shutdown then
+            CurrentEnvironment.MPP_Cleanup = nil
+            CurrentEnvironment.MPP_Shutdown = nil
+        end
+    end
+
+    Environment.MPP_Cleanup = Shutdown
+    Environment.MPP_Shutdown = Shutdown
 end
 
 return App
