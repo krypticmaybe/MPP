@@ -232,8 +232,8 @@ function Controller:_StartPreviewModeControls()
         OneLineButton.Visible = PreviewOff
         DirectPlayButton.Visible = PreviewOff and OneLineEnabled
         Bar.Visible = PreviewOff
-        OneLineButton.BackgroundColor3 = OneLineEnabled and Color3.fromRGB(112, 112, 112) or Color3.fromRGB(42, 42, 42)
-        DirectPlayButton.BackgroundColor3 = Genv._mppDirectPlay and Color3.fromRGB(112, 112, 112) or Color3.fromRGB(42, 42, 42)
+        OneLineButton.BackgroundColor3 = OneLineEnabled and Color3.fromRGB(76, 76, 76) or Color3.fromRGB(42, 42, 42)
+        DirectPlayButton.BackgroundColor3 = Genv._mppDirectPlay and Color3.fromRGB(76, 76, 76) or Color3.fromRGB(42, 42, 42)
     end
 
     OneLineButton.Activated:Connect(function()
@@ -310,8 +310,8 @@ function Controller:_StartHidePreviewButton()
             PreviewActionBar.Visible = Genv._hideSongPreview
             OneLineButton.Visible = Genv._hideSongPreview
             DirectPlayButton.Visible = Genv._hideSongPreview and Genv._mppOneLine
-            OneLineButton.BackgroundColor3 = Genv._mppOneLine and Color3.fromRGB(112, 112, 112) or Color3.fromRGB(42, 42, 42)
-            DirectPlayButton.BackgroundColor3 = Genv._mppDirectPlay and Color3.fromRGB(112, 112, 112) or Color3.fromRGB(42, 42, 42)
+            OneLineButton.BackgroundColor3 = Genv._mppOneLine and Color3.fromRGB(76, 76, 76) or Color3.fromRGB(42, 42, 42)
+            DirectPlayButton.BackgroundColor3 = Genv._mppDirectPlay and Color3.fromRGB(76, 76, 76) or Color3.fromRGB(42, 42, 42)
         end
     end)
 end
