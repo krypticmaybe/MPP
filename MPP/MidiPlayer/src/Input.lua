@@ -143,6 +143,18 @@ function Input.IsUpper(Pitch)
     return UpperIndex ~= nil
 end
 
+function Input.GetKeyLabel(Pitch)
+    local Key, UpperIndex = GetKey(Pitch)
+    if not Key then
+        return nil
+    end
+    if UpperIndex then
+        local LowerKey = LowerMap:sub(UpperIndex, UpperIndex)
+        return "Shift+" .. LowerKey:upper()
+    end
+    return Key:upper()
+end
+
 function Input.Press(Pitch)
     local Key, UpperIndex = GetKey(Pitch)
     if not Key then
