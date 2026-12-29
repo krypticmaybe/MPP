@@ -67,7 +67,7 @@ local function FastDraggable(Gui, Handle)
         if ActiveTouchId ~= nil and Input.TouchId == ActiveTouchId then
             Update(Input.Position)
         end
-    end)
+    end))
 
     Track(UserInputService.InputEnded:Connect(Finish))
     Track(UserInputService.TouchEnded:Connect(Finish))
