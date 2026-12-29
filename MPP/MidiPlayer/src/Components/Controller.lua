@@ -190,31 +190,18 @@ function Controller:Init(Frame)
 end
 
 function Controller:_StartPreviewModeControls()
+    RootFrame.ClipsDescendants = false
+
     local Bar = Instance.new("Frame")
     Bar.Name = "MPPPreviewModeControls"
     Bar.AnchorPoint = Vector2.new(1, 1)
+    Bar.Position = UDim2.new(1, -10, 0, -5)
     Bar.Size = UDim2.fromOffset(194, 29)
     Bar.BackgroundTransparency = 1
     Bar.BorderSizePixel = 0
     Bar.ZIndex = 100
-    Bar.Parent = RootFrame.Parent
+    Bar.Parent = RootFrame
     PreviewActionBar = Bar
-
-    local function PositionPreviewButtons()
-        if not RootFrame.Parent or not Bar.Parent then
-            return
-        end
-        local FramePosition = RootFrame.AbsolutePosition
-        local FrameSize = RootFrame.AbsoluteSize
-        Bar.Position = UDim2.fromOffset(
-            FramePosition.X + FrameSize.X - 10,
-            FramePosition.Y - 5
-        )
-    end
-
-    RootFrame:GetPropertyChangedSignal("AbsolutePosition"):Connect(PositionPreviewButtons)
-    RootFrame:GetPropertyChangedSignal("AbsoluteSize"):Connect(PositionPreviewButtons)
-    task.defer(PositionPreviewButtons)
 
     local function CreateButton(Name, Text, Position, Width)
         local Button = Instance.new("TextButton")
