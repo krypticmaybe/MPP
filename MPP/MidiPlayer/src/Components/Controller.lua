@@ -7,6 +7,7 @@ local FastTween = require(MidiPlayer.FastTween)
 local Preview = require(MidiPlayer.Components.Preview)
 local Input = require(MidiPlayer.Input)
 local AssetLoader = require(MidiPlayer.AssetLoader)
+local Maid = require(MidiPlayer.Util.Maid)
 
 local Controller = {
     CurrentSong = nil;
@@ -28,8 +29,9 @@ local RootFrame
 local PreviewActionBar
 local OneLineButton
 local DirectPlayButton
+local ConnectionMaid = Maid.new()
 
-local function BindSlider(Track, Hitbox, OnChanged, PauseOnMove)
+local function BindSlider(Track, Hitbox, OnChanged, PauseOnMove, CleanupMaid)
     local Dragging = false
     local MouseDragging = false
     local ActiveTouchId = nil
@@ -44,7 +46,7 @@ local function BindSlider(Track, Hitbox, OnChanged, PauseOnMove)
     end
 
     Hitbox.Active = true
-    Hitbox.InputBegan:Connect(function(Input)
+    CleanupMaid:GiveTask(Hitbox.InputBegan:Connect(function(Input)
         local InputType = Input.UserInputType
         if InputType ~= Enum.UserInputType.MouseButton1 and InputType ~= Enum.UserInputType.Touch then
             return
@@ -62,33 +64,33 @@ local function BindSlider(Track, Hitbox, OnChanged, PauseOnMove)
         end
 
         Update(Input.Position)
-    end)
+    end))
 
-    UserInputService.InputChanged:Connect(function(Input)
+    CleanupMaid:GiveTask(UserInputService.InputChanged:Connect(function(Input)
         if Dragging and MouseDragging and Input.UserInputType == Enum.UserInputType.MouseMovement then
             Update(Input.Position)
         end
-    end)
+    end))
 
-    UserInputService.TouchMoved:Connect(function(Input)
+    CleanupMaid:GiveTask(UserInputService.TouchMoved:Connect(function(Input)
         if ActiveTouchId ~= nil and Input.TouchId == ActiveTouchId then
             Update(Input.Position)
         end
-    end)
+    end))
 
-    UserInputService.InputEnded:Connect(function(Input)
+    CleanupMaid:GiveTask(UserInputService.InputEnded:Connect(function(Input)
         if Dragging and MouseDragging and Input.UserInputType == Enum.UserInputType.MouseButton1 then
             Dragging = false
             MouseDragging = false
         end
-    end)
+    end))
 
-    UserInputService.TouchEnded:Connect(function(Input)
+    CleanupMaid:GiveTask(UserInputService.TouchEnded:Connect(function(Input)
         if ActiveTouchId ~= nil and Input.TouchId == ActiveTouchId then
             Dragging = false
             ActiveTouchId = nil
         end
-    end)
+    end))
 end
 
 function Controller:Select(FilePath)
@@ -147,6 +149,7 @@ function Controller:Update()
 end
 
 function Controller:Init(Frame)
+    ConnectionMaid:DoCleaning()
     RootFrame = Frame
     Main = Frame.Main
     Controls = Main.Controller
@@ -177,16 +180,16 @@ function Controller:Init(Frame)
     self:_StartHidePreviewButton()
     self:_StartPreviewModeControls()
 
-    Thread.DelayRepeat(1 / 60, function()
+    ConnectionMaid:GiveTask(Thread.DelayRepeat(1 / 60, function()
         local CurrentSong = self.CurrentSong
         if CurrentSong and not CurrentSong.IsAudio then
             Preview:Update(CurrentSong.TimePosition * CurrentSong.Timebase)
         end
-    end)
+    end))
 
-    RunService.Heartbeat:Connect(function()
+    ConnectionMaid:GiveTask(RunService.Heartbeat:Connect(function()
         self:Update()
-    end)
+    end))
 end
 
 function Controller:_StartPreviewModeControls()
@@ -256,7 +259,7 @@ function Controller:_StartPreviewModeControls()
         self:Update()
     end)
 
-    UserInputService.InputBegan:Connect(function(InputObject)
+    ConnectionMaid:GiveTask(UserInputService.InputBegan:Connect(function(InputObject)
         if not Genv._hideSongPreview or not Genv._mppOneLine or not Genv._mppDirectPlay then
             return
         end
@@ -272,7 +275,7 @@ function Controller:_StartPreviewModeControls()
         if Pitch then
             Preview:PressDirectPlay(Pitch)
         end
-    end)
+    end))
 
     RefreshButtons()
 end
@@ -426,7 +429,7 @@ function Controller:_StartScrubber()
             CurrentSong:JumpTo(Progress * CurrentSong.TimeLength)
         end
         self:Update()
-    end, true)
+    end, true, ConnectionMaid)
 end
 
 function Controller:_StartSpeedScrubber()
@@ -436,7 +439,7 @@ function Controller:_StartSpeedScrubber()
             CurrentSong.Speed = Progress * 2
         end
         self:Update()
-    end)
+    end, false, ConnectionMaid)
 end
 
 function Controller:_StartMissScrubber()
@@ -446,7 +449,27 @@ function Controller:_StartMissScrubber()
             CurrentSong.MissPercent = math.round(Progress * 100)
         end
         self:Update()
-    end)
+    end, false, ConnectionMaid)
+end
+
+function Controller:Destroy()
+    ConnectionMaid:DoCleaning()
+    if self.CurrentSong then
+        pcall(function()
+            self.CurrentSong:Destroy()
+        end)
+        self.CurrentSong = nil
+    end
+    Preview:Clear()
+    if self.FileLoaded then
+        self.FileLoaded:Destroy()
+    end
+    if PreviewActionBar and PreviewActionBar.Parent then
+        PreviewActionBar:Destroy()
+    end
+    PreviewActionBar = nil
+    OneLineButton = nil
+    DirectPlayButton = nil
 end
 
 return Controller
