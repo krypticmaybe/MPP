@@ -189,6 +189,10 @@ function Controller:_StartHidePreviewButton()
         else
             FastTween(TogglePreview.Fill, { 0.1 }, { Size = UDim2.new(1, -12, 1, -12) })
         end
+        local CurrentSong = self.CurrentSong
+        if CurrentSong and not CurrentSong.IsAudio then
+            Preview:Draw(CurrentSong)
+        end
     end)
 end
 
