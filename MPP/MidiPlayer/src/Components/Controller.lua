@@ -279,11 +279,13 @@ end
 function Controller:_StartHidePreviewButton()
     local TogglePreview = Main.TogglePreview
     if TogglePreview:IsA("TextButton") then
-        TogglePreview.TextSize = math.max(TogglePreview.TextSize, 16)
+        TogglePreview.TextSize = math.max(TogglePreview.TextSize, 20)
     end
-    for _, Descendant in ipairs(TogglePreview:GetDescendants()) do
+    for _, Descendant in ipairs(Main:GetDescendants()) do
         if Descendant:IsA("TextLabel") or Descendant:IsA("TextButton") then
-            Descendant.TextSize = math.max(Descendant.TextSize, 16)
+            if string.find(string.lower(Descendant.Text or ""), "preview", 1, true) then
+                Descendant.TextSize = math.max(Descendant.TextSize, 20)
+            end
         end
     end
 
