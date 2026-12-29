@@ -269,7 +269,8 @@ local function DrawOneLine(Groups, Song, Token)
         Label.BorderSizePixel = 0
         Label.Font = Enum.Font.Code
         Label.Text = Group.Text
-        Label.TextColor3 = (Genv._mppDirectPlay and Index == OneLineCurrentIndex) or (not Genv._mppDirectPlay and Index <= OneLineCurrentIndex) and White or Muted
+        local IsWhite = Genv._mppDirectPlay and Index == OneLineCurrentIndex or not Genv._mppDirectPlay and Index <= OneLineCurrentIndex
+        Label.TextColor3 = IsWhite and White or Muted
         Label.TextSize = 24
         Label.TextXAlignment = Enum.TextXAlignment.Center
         Label.TextYAlignment = Enum.TextYAlignment.Center
