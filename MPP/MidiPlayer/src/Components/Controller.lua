@@ -195,7 +195,7 @@ function Controller:_StartPreviewModeControls()
     local Bar = Instance.new("Frame")
     Bar.Name = "MPPPreviewModeControls"
     Bar.AnchorPoint = Vector2.new(1, 1)
-    Bar.Position = UDim2.new(1, -10, 0, -5)
+    Bar.Position = UDim2.new(1, -10, 0, -11)
     Bar.Size = UDim2.fromOffset(194, 29)
     Bar.BackgroundTransparency = 1
     Bar.BorderSizePixel = 0
@@ -209,8 +209,7 @@ function Controller:_StartPreviewModeControls()
         Button.Position = Position
         Button.Size = UDim2.fromOffset(Width, 27)
         Button.BackgroundColor3 = Color3.fromRGB(48, 48, 48)
-        Button.BorderColor3 = Color3.fromRGB(82, 82, 82)
-        Button.BorderSizePixel = 1
+        Button.BorderSizePixel = 0
         Button.AutoButtonColor = false
         Button.Font = Enum.Font.GothamMedium
         Button.Text = Text
@@ -231,9 +230,7 @@ function Controller:_StartPreviewModeControls()
         DirectPlayButton.Visible = PreviewOff and OneLineEnabled
         Bar.Visible = PreviewOff
         OneLineButton.BackgroundColor3 = OneLineEnabled and Color3.fromRGB(112, 112, 112) or Color3.fromRGB(42, 42, 42)
-        OneLineButton.BorderColor3 = OneLineEnabled and Color3.fromRGB(225, 225, 225) or Color3.fromRGB(82, 82, 82)
         DirectPlayButton.BackgroundColor3 = Genv._mppDirectPlay and Color3.fromRGB(112, 112, 112) or Color3.fromRGB(42, 42, 42)
-        DirectPlayButton.BorderColor3 = Genv._mppDirectPlay and Color3.fromRGB(225, 225, 225) or Color3.fromRGB(82, 82, 82)
     end
 
     OneLineButton.Activated:Connect(function()
@@ -311,9 +308,7 @@ function Controller:_StartHidePreviewButton()
             OneLineButton.Visible = Genv._hideSongPreview
             DirectPlayButton.Visible = Genv._hideSongPreview and Genv._mppOneLine
             OneLineButton.BackgroundColor3 = Genv._mppOneLine and Color3.fromRGB(112, 112, 112) or Color3.fromRGB(42, 42, 42)
-            OneLineButton.BorderColor3 = Genv._mppOneLine and Color3.fromRGB(225, 225, 225) or Color3.fromRGB(82, 82, 82)
             DirectPlayButton.BackgroundColor3 = Genv._mppDirectPlay and Color3.fromRGB(112, 112, 112) or Color3.fromRGB(42, 42, 42)
-            DirectPlayButton.BorderColor3 = Genv._mppDirectPlay and Color3.fromRGB(225, 225, 225) or Color3.fromRGB(82, 82, 82)
         end
     end)
 end
