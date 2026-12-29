@@ -17,18 +17,9 @@ local LeftNotes = {}
 local PreviewFrame
 local Notes
 local NoteTemplate
+local CurrentSong
 
-function Preview:Draw(Song)
-    if Song.IsAudio then
-        self:Clear()
-        return
-    end
-
-    Notes:ClearAllChildren()
-    Notes.Parent = nil
-    RightNotes = {}
-    LeftNotes = {}
-
+local function DrawVisualNotes(Song)
     for Index, Track in next, Song._score, 1 do
         local ColorIndex = (Index % #Colors) + 1
         local Color = Colors[ColorIndex]
@@ -44,10 +35,89 @@ function Preview:Draw(Song)
             end
         end
     end
+end
 
-    if not Genv._hideSongPreview then
-        Notes.Parent = PreviewFrame
+local function DrawKeySheet(Song)
+    local SheetEvents = {}
+
+    for _, Track in next, Song._score, 1 do
+        for _, Event in ipairs(Track) do
+            if Event[1] == "note" then
+                local Tick = Event[2]
+                local Pitch = Event[5]
+                local Group = SheetEvents[Tick]
+                if not Group then
+                    Group = {}
+                    SheetEvents[Tick] = Group
+                end
+                Group[Pitch] = true
+            end
+        end
     end
+
+    local Ticks = {}
+    for Tick in pairs(SheetEvents) do
+        Ticks[#Ticks + 1] = Tick
+    end
+    table.sort(Ticks)
+
+    for _, Tick in ipairs(Ticks) do
+        local Pitches = {}
+        for Pitch in pairs(SheetEvents[Tick]) do
+            Pitches[#Pitches + 1] = Pitch
+        end
+        table.sort(Pitches)
+
+        local Keys = {}
+        for _, Pitch in ipairs(Pitches) do
+            local KeyLabel = Input.GetKeyLabel(Pitch)
+            if KeyLabel then
+                Keys[#Keys + 1] = KeyLabel
+            end
+        end
+
+        if #Keys > 0 then
+            local Line = Instance.new("TextLabel")
+            Line.Name = "SheetLine"
+            Line.BackgroundTransparency = 1
+            Line.BorderSizePixel = 0
+            Line.AnchorPoint = Vector2.new(0.5, 0.5)
+            Line.Position = UDim2.new(0.5, 0, 0, -Tick / 2)
+            Line.Size = UDim2.new(1, 0, 0, 14)
+            Line.Font = Enum.Font.Code
+            Line.Text = table.concat(Keys, "  +  ")
+            Line.TextColor3 = Color3.fromRGB(245, 245, 245)
+            Line.TextSize = 10
+            Line.TextStrokeTransparency = 0.8
+            Line.TextXAlignment = Enum.TextXAlignment.Center
+            Line.TextYAlignment = Enum.TextYAlignment.Center
+            Line.TextWrapped = false
+            Line.TextTruncate = Enum.TextTruncate.AtEnd
+            Line.ZIndex = Notes.ZIndex + 1
+            Line.Parent = Notes
+        end
+    end
+end
+
+function Preview:Draw(Song)
+    CurrentSong = Song
+    if Song.IsAudio then
+        self:Clear()
+        return
+    end
+
+    Notes:ClearAllChildren()
+    Notes.Parent = nil
+    RightNotes = {}
+    LeftNotes = {}
+
+    if Genv._hideSongPreview then
+        DrawKeySheet(Song)
+    else
+        DrawVisualNotes(Song)
+    end
+
+    Notes.Parent = PreviewFrame
 end
 
 function Preview:HideHand(Hand)
@@ -65,6 +135,7 @@ function Preview:ShowHand(Hand)
 end
 
 function Preview:Clear()
+    CurrentSong = nil
     if Notes then
         Notes:ClearAllChildren()
         Notes.Parent = nil
@@ -79,14 +150,10 @@ function Preview:Update(Position)
     if not Notes then
         return
     end
-    if Genv._hideSongPreview then
-        Notes.Parent = nil
-        return
-    end
     if Position then
         Notes.Position = UDim2.new(0, 0, 1, Position / 2)
     end
-    if Notes.Parent == nil then
+    if Notes.Parent == nil and CurrentSong and not CurrentSong.IsAudio then
         Notes.Parent = PreviewFrame
     end
 end
