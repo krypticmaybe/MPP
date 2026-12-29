@@ -139,7 +139,7 @@ local function SetOneLineColors()
         local Group = OneLineGroups[OneLineCurrentIndex]
         local ViewWidth = OneLineScroller.AbsoluteSize.X
         local Center = Group.Offset + Group.Width / 2
-        local Maximum = math.max(0, OneLineContent.AbsoluteSize.X - ViewWidth)
+        local Maximum = math.max(0, OneLineContent.Size.X.Offset - ViewWidth)
         OneLineScroller.CanvasPosition = Vector2.new(math.clamp(Center - ViewWidth / 2, 0, Maximum), 0)
     end
 end
@@ -175,16 +175,18 @@ local function DrawOneLine(Song)
 
     local GroupData = {}
     for _, Tick in ipairs(Ticks) do
-        local Pitches = {}
+        local AvailablePitches = {}
         for Pitch in pairs(Events[Tick]) do
-            Pitches[#Pitches + 1] = Pitch
+            AvailablePitches[#AvailablePitches + 1] = Pitch
         end
-        table.sort(Pitches)
+        table.sort(AvailablePitches)
 
+        local Pitches = {}
         local Labels = {}
-        for _, Pitch in ipairs(Pitches) do
+        for _, Pitch in ipairs(AvailablePitches) do
             local KeyLabel = Input.GetKeyLabel(Pitch)
             if KeyLabel then
+                Pitches[#Pitches + 1] = Pitch
                 Labels[#Labels + 1] = KeyLabel
             end
         end
