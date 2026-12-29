@@ -9,6 +9,7 @@ assert(MidiPlayer, "MidiPlayer folder not found. Keep the MPP folder structure i
 local AssetLoader = require(MidiPlayer:WaitForChild("AssetLoader"))
 local Maid = require(MidiPlayer:WaitForChild("Util"):WaitForChild("Maid"))
 local AppMaid = Maid.new()
+local AppGeneration = 0
 
 local FastDraggable = require(MidiPlayer:WaitForChild("FastDraggable"))
 local Components = MidiPlayer:WaitForChild("Components")
@@ -89,6 +90,33 @@ function App:Init()
         pcall(PreviousCleanup)
     end
     AppMaid:DoCleaning()
+    AppGeneration += 1
+    local InitGeneration = AppGeneration
+
+    local ExistingParents = { CoreGui, GetGuiParent() }
+    local Player = Players.LocalPlayer
+    local PlayerGui = Player and Player:FindFirstChildOfClass("PlayerGui")
+    if PlayerGui then
+        ExistingParents[#ExistingParents + 1] = PlayerGui
+    end
+    for ParentIndex, Parent in ipairs(ExistingParents) do
+        if Parent then
+            for PreviousIndex = 1, ParentIndex - 1 do
+                if ExistingParents[PreviousIndex] == Parent then
+                    Parent = nil
+                    break
+                end
+            end
+            if Parent then
+                local ExistingGui = Parent:FindFirstChild("Richie0866 Midi's Fork")
+                if ExistingGui and ExistingGui ~= Gui then
+                    pcall(function()
+                        ExistingGui:Destroy()
+                    end)
+                end
+            end
+        end
+    end
 
     local Frame = Gui:FindFirstChild("Frame")
     assert(Frame, "The MIDI player Frame is missing.")
@@ -127,11 +155,16 @@ function App:Init()
     end
 
     task.defer(function()
+        if InitGeneration ~= AppGeneration or not Gui.Parent then
+            return
+        end
         ApplyMobileScale(Frame)
         local Camera = Workspace.CurrentCamera
         if Camera then
             AppMaid:GiveTask(Camera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
-                ApplyMobileScale(Frame)
+                if InitGeneration == AppGeneration and Gui.Parent then
+                    ApplyMobileScale(Frame)
+                end
             end))
         end
     end)
@@ -141,6 +174,7 @@ function App:Init()
     Sidebar:Init(Frame)
 
     local function Shutdown()
+        AppGeneration += 1
         pcall(function()
             Controller:Destroy()
         end)
