@@ -250,6 +250,9 @@ function Song:_Parse(Event)
     elseif EventName == "song_position" then
         self.TimePosition = Event[3] / self.Timebase
     elseif EventName == "note" then
+        if Genv._mppDirectPlay then
+            return
+        end
         if self.MissPercent > 0 then
             task.spawn(function()
                 local MissOne = Chance(self.MissPercent)
