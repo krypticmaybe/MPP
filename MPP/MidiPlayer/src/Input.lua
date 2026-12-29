@@ -144,15 +144,29 @@ function Input.IsUpper(Pitch)
 end
 
 function Input.GetKeyLabel(Pitch)
-    local Key, UpperIndex = GetKey(Pitch)
-    if not Key then
+    local Key = GetKey(Pitch)
+    return Key
+end
+
+function Input.GetPitchFromInput(KeyCode, IsShiftDown)
+    if not KeyCode then
         return nil
     end
-    if UpperIndex then
-        local LowerKey = LowerMap:sub(UpperIndex, UpperIndex)
-        return "Shift+" .. LowerKey:upper()
+
+    local KeyName = typeof(KeyCode) == "EnumItem" and KeyCode.Name or tostring(KeyCode)
+
+    for Pitch = 36, 35 + #NoteMap do
+        local Key, UpperIndex = GetKey(Pitch)
+        if Key then
+            local BaseKey = UpperIndex and LowerMap:sub(UpperIndex, UpperIndex) or Key
+            local ExpectedName = CharacterToWord(BaseKey)
+            if ExpectedName == KeyName and (UpperIndex ~= nil) == (IsShiftDown == true) then
+                return Pitch
+            end
+        end
     end
-    return Key:upper()
+
+    return nil
 end
 
 function Input.Press(Pitch)
